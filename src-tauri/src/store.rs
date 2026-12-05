@@ -374,6 +374,9 @@ pub fn validate_settings(s: &SettingsFile) -> Result<(), String> {
     if s.schema_version == 0 || s.schema_version > SCHEMA_VERSION {
         return Err("设置文件的 schemaVersion 不受支持".into());
     }
+    if s.general.program_name.chars().count() > 32 {
+        return Err("程序名称最多 32 个字符".into());
+    }
     if !matches!(s.general.launch_on.as_str(), "singleClick" | "doubleClick") {
         return Err("打开方式无效".into());
     }

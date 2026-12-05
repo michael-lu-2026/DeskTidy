@@ -203,7 +203,6 @@
   "还没有自动备份。": "No automatic backups yet.",
   "用这份备份恢复": "Restore This Backup",
   "Windows 桌面收纳与快速启动工具。": "A Windows desktop organizer and quick launcher.",
-  "界面与功能受常见启动器启发，但为独立实现。": "UI and features are inspired by popular launchers, built as an independent implementation.",
   "替换（先自动备份）": "Replace (auto-backup first)",
   "合并": "Merge",
   "同时使用导入包里的设置": "Also apply settings from the imported package",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Use a preset or solid color, then apply opacity.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Clear refractive lens (almost no blur), inspired by Apple / shuding liquid glass.",
   "高透 + 轻度雾面，细描边高光。": "High clarity with a light haze and thin highlight edges.",
-  "大模糊雾面毛玻璃。": "Heavy blur frosted glass."
+  "大模糊雾面毛玻璃。": "Heavy blur frosted glass.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "If DeskTidy has saved you time cleaning up your desktop, you are warmly invited to buy me a coffee.",
+  "悬浮窗": "Floater",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Show the black-cat floater on the desktop to open the panel.",
+  "程序名称": "App Name",
+  "显示在主面板左上角，默认 Tidy。": "Shown at the top-left of the main panel. Default: Tidy.",
+  "显示悬浮球": "Show Floater",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "This app is customized to personal habits. For customization requests, contact michaellu2026@hotmail.com."
 }

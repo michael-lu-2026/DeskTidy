@@ -9,8 +9,14 @@ fn empty_string() -> String {
 fn default_true() -> bool {
     true
 }
+fn default_floater() -> Toggle {
+    Toggle { enabled: true }
+}
 fn default_language() -> String {
     "zh-CN".into()
+}
+fn default_program_name() -> String {
+    "Tidy".into()
 }
 fn default_launch_on() -> String {
     "singleClick".into()
@@ -40,7 +46,14 @@ fn default_theme() -> String {
     "system".into()
 }
 fn default_accent() -> String {
-    "#4C8DFF".into()
+    // 跟随系统默认：浅色雾蓝强调色
+    "#3A7A9C".into()
+}
+fn default_accent_light() -> Option<String> {
+    Some("#3A7A9C".into())
+}
+fn default_accent_dark() -> Option<String> {
+    Some("#6E7CFF".into())
 }
 fn default_material() -> String {
     "acrylic".into()
@@ -58,7 +71,7 @@ fn default_font_size() -> u32 {
     12
 }
 fn default_opacity() -> f64 {
-    0.68
+    0.9
 }
 fn default_icon_size() -> String {
     "medium".into()
@@ -204,6 +217,9 @@ pub struct SettingsFile {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneralSettings {
+    /// 面板左上角显示的程序名称，默认 Tidy
+    #[serde(default = "default_program_name")]
+    pub program_name: String,
     #[serde(default)]
     pub autostart: bool,
     #[serde(default = "default_language")]
@@ -227,7 +243,8 @@ pub struct InvokeSettings {
     pub edge_dock: EdgeDockSettings,
     #[serde(default)]
     pub middle_click: Toggle,
-    #[serde(default)]
+    /// 首次安装默认开启悬浮球（小黑猫）
+    #[serde(default = "default_floater")]
     pub floater: Toggle,
 }
 
@@ -269,9 +286,9 @@ pub struct AppearanceSettings {
     pub theme: String,
     #[serde(default = "default_accent")]
     pub accent_color: String,
-    #[serde(default)]
+    #[serde(default = "default_accent_light")]
     pub accent_color_light: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_accent_dark")]
     pub accent_color_dark: Option<String>,
     #[serde(default = "default_material")]
     pub material: String,
@@ -412,6 +429,7 @@ pub struct ExportManifest {
 impl Default for GeneralSettings {
     fn default() -> Self {
         Self {
+            program_name: default_program_name(),
             autostart: false,
             language: default_language(),
             launch_on: default_launch_on(),
@@ -442,7 +460,7 @@ impl Default for InvokeSettings {
             tray_click_toggle: true,
             edge_dock: EdgeDockSettings::default(),
             middle_click: Toggle::default(),
-            floater: Toggle::default(),
+            floater: default_floater(),
         }
     }
 }
@@ -460,8 +478,8 @@ impl Default for AppearanceSettings {
             skin_id: default_skin(),
             theme: default_theme(),
             accent_color: default_accent(),
-            accent_color_light: None,
-            accent_color_dark: None,
+            accent_color_light: default_accent_light(),
+            accent_color_dark: default_accent_dark(),
             material: default_material(),
             texture: default_texture(),
             opacity: default_opacity(),

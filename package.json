@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "pack": "tauri build",
+    "icon": "tauri icon src-tauri/icons/icon.png"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

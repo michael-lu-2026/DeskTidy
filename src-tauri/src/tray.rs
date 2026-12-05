@@ -48,6 +48,9 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         "show-floater" => {
             let _ = set_floater_session(app, true);
         }
+        "floater" => {
+            let _ = toggle_floater_setting(app);
+        }
         "show" => {
             if winctl::panel_visible(app) {
                 winctl::hide_panel(app);
@@ -78,6 +81,43 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         }
         _ => {}
     }
+}
+
+/// 托盘勾选「悬浮窗」：与设置页开关一致；勾选=显示，取消=关闭并写入设置
+fn toggle_floater_setting(app: &AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    let state = app.state::<DeskState>();
+    let session_hidden = state.floater_session_hidden.load(Ordering::SeqCst);
+    let turn_on = {
+        let mut guard = state.settings.lock().unwrap();
+        let settings = guard.as_mut().ok_or_else(|| "设置尚未加载".to_string())?;
+        let currently_on = settings.invoke.floater.enabled && !session_hidden;
+        let turn_on = !currently_on;
+        settings.invoke.floater.enabled = turn_on;
+        if turn_on {
+            state.floater_session_hidden.store(false, Ordering::SeqCst);
+        }
+        crate::store::save_settings(&state.paths, settings)?;
+        let snapshot = settings.clone();
+        drop(guard);
+        let _ = app.emit("settings:changed", &snapshot);
+        turn_on
+    };
+    if turn_on {
+        let pos = state.window_or_default().floater;
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            let _ = winctl::ensure_floater(&app2);
+            winctl::place_floater(&app2, pos.x, pos.y);
+            winctl::restore_floater_if_enabled(&app2);
+        });
+    } else {
+        state.floater_session_hidden.store(false, Ordering::SeqCst);
+        winctl::close_floater(app);
+    }
+    refresh(app);
+    let _ = app.emit("floater:session", serde_json::json!({ "hidden": false }));
+    Ok(())
 }
 
 /// 本次运行内开关悬浮球。关掉只隐藏，不改设置文件。
@@ -122,29 +162,49 @@ pub fn set_floater_session(app: &AppHandle, enabled: bool) -> Result<(), String>
 fn build_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
     let state = app.state::<DeskState>();
     let settings = state.settings_or_default();
+    let lang = settings.general.language.as_str();
+    let tr = |key: &str| crate::i18n_tray::t(lang, key);
     let session_hidden = state
         .floater_session_hidden
         .load(std::sync::atomic::Ordering::SeqCst);
+    let floater_on = settings.invoke.floater.enabled && !session_hidden;
     let show_floater;
-    let show_label = if winctl::panel_visible(app) { "隐藏面板" } else { "显示面板" };
+    let show_label = if winctl::panel_visible(app) {
+        tr("隐藏面板")
+    } else {
+        tr("显示面板")
+    };
     let show = MenuItem::with_id(app, "show", show_label, true, None::<&str>).map_err(|e| e.to_string())?;
-    let settings_item = MenuItem::with_id(app, "settings", "设置…", true, None::<&str>).map_err(|e| e.to_string())?;
-    let autostart = CheckMenuItem::with_id(app, "autostart", "开机启动", true, settings.general.autostart, None::<&str>)
+    let floater = CheckMenuItem::with_id(app, "floater", tr("悬浮窗"), true, floater_on, None::<&str>)
         .map_err(|e| e.to_string())?;
+    let settings_item =
+        MenuItem::with_id(app, "settings", tr("设置…"), true, None::<&str>).map_err(|e| e.to_string())?;
+    let autostart = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        tr("开机启动"),
+        true,
+        settings.general.autostart,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
     let sep = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>).map_err(|e| e.to_string())?;
+    let quit = MenuItem::with_id(app, "quit", tr("退出"), true, None::<&str>).map_err(|e| e.to_string())?;
     let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = Vec::new();
     // 本次关掉悬浮球后，托盘提供入口把它再打开
     if session_hidden && settings.invoke.floater.enabled {
-        show_floater = MenuItem::with_id(app, "show-floater", "显示悬浮球", true, None::<&str>).map_err(|e| e.to_string())?;
+        show_floater = MenuItem::with_id(app, "show-floater", tr("显示悬浮球"), true, None::<&str>)
+            .map_err(|e| e.to_string())?;
         items.push(&show_floater);
     }
     items.push(&show);
+    items.push(&floater);
     items.push(&settings_item);
     items.push(&autostart);
     let restore;
     if settings.desktop.hide_icons || state.paths.desktop_lock().exists() {
-        restore = MenuItem::with_id(app, "restore-icons", "恢复桌面图标", true, None::<&str>).map_err(|e| e.to_string())?;
+        restore = MenuItem::with_id(app, "restore-icons", tr("恢复桌面图标"), true, None::<&str>)
+            .map_err(|e| e.to_string())?;
         items.push(&restore);
     }
     items.push(&sep);

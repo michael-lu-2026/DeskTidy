@@ -203,7 +203,6 @@
   "还没有自动备份。": "Belum ada cadangan otomatis.",
   "用这份备份恢复": "Pulihkan dengan cadangan ini",
   "Windows 桌面收纳与快速启动工具。": "Alat penata desktop dan peluncur cepat untuk Windows.",
-  "界面与功能受常见启动器启发，但为独立实现。": "Antarmuka dan fitur terinspirasi dari peluncur populer, namun diimplementasikan secara mandiri.",
   "替换（先自动备份）": "Ganti (cadangkan otomatis dulu)",
   "合并": "Gabungkan",
   "同时使用导入包里的设置": "Gunakan juga pengaturan dari paket impor",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Gunakan preset atau warna solid, lalu terapkan opasitas.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Lensa bias jernih (hampir tanpa blur), terinspirasi liquid glass Apple / shuding.",
   "高透 + 轻度雾面，细描边高光。": "Sangat jernih dengan kabut ringan dan highlight tepi tipis.",
-  "大模糊雾面毛玻璃。": "Kaca buram dengan blur besar."
+  "大模糊雾面毛玻璃。": "Kaca buram dengan blur besar.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "Jika DeskTidy menghemat waktu Anda merapikan desktop, dengan tulus mengundang Anda membelikan saya kopi sebagai dukungan.",
+  "悬浮窗": "Jendela mengambang",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Tampilkan kucing hitam mengambang di desktop untuk membuka panel.",
+  "程序名称": "Nama program",
+  "显示在主面板左上角，默认 Tidy。": "Ditampilkan di kiri atas panel utama. Default: Tidy.",
+  "显示悬浮球": "Tampilkan floater",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "Aplikasi ini disesuaikan dengan kebiasaan pribadi. Untuk kustomisasi, hubungi michaellu2026@hotmail.com."
 }

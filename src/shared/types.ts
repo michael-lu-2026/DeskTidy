@@ -79,6 +79,7 @@ export interface CustomSkin {
 export interface Settings {
   schemaVersion: number;
   general: {
+    programName: string;
     autostart: boolean;
     language: string;
     launchOn: "singleClick" | "doubleClick";

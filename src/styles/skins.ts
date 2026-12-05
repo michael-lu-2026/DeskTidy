@@ -12,7 +12,23 @@ export interface Preset {
 }
 
 export const PRESETS: Preset[] = [
-  { id: "system-auto", name: "天青", theme: "system", accent: "#4C8DFF", material: "mica", opacity: 0.92 },
+  /**
+   * 天青：跟随系统。浅色等同雾蓝、深色等同午夜（首次安装默认）。
+   * overrides 按当前明暗在 computeTokens 里切换，这里只放浅色预览色。
+   */
+  {
+    id: "system-auto",
+    name: "天青",
+    theme: "system",
+    accent: "#3A7A9C",
+    material: "acrylic",
+    opacity: 0.9,
+    overrides: {
+      "--bg-panel": "rgba(232, 240, 244, var(--overlay))",
+      "--text-primary": "#1C2A32",
+      "--text-secondary": "#4E6570",
+    },
+  },
   { id: "light", name: "素白", theme: "light", accent: "#4C8DFF", material: "none", opacity: 1 },
   { id: "dark", name: "石墨", theme: "dark", accent: "#5C9AFF", material: "mica", opacity: 0.94 },
   {
@@ -21,7 +37,7 @@ export const PRESETS: Preset[] = [
     theme: "light",
     accent: "#3A7A9C",
     material: "acrylic",
-    opacity: 0.85,
+    opacity: 0.9,
     overrides: {
       "--bg-panel": "rgba(232, 240, 244, var(--overlay))",
       "--text-primary": "#1C2A32",
@@ -320,7 +336,15 @@ export function computeTokens(
 
   if (!glass) {
     // 默认模式：预设 ↔ 纯色二选一（后选覆盖），再叠透明度
-    if (preset?.overrides && appearance.skinId !== "custom") Object.assign(tokens, preset.overrides);
+    // 天青跟随系统：昼=雾蓝、夜=午夜
+    if (appearance.skinId === "system-auto") {
+      const mist = presetById("mist-blue");
+      const midnight = presetById("midnight");
+      const dual = dark ? midnight : mist;
+      if (dual?.overrides) Object.assign(tokens, dual.overrides);
+    } else if (preset?.overrides && appearance.skinId !== "custom") {
+      Object.assign(tokens, preset.overrides);
+    }
     if (appearance.skinId === "custom" && custom) applyCustom(tokens, custom);
     const panelToken = tokens["--bg-panel"];
     if (panelToken && panelToken.includes("var(--overlay)")) {

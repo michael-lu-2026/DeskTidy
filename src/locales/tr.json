@@ -203,7 +203,6 @@
   "还没有自动备份。": "Henüz otomatik yedek yok.",
   "用这份备份恢复": "Bu yedekle geri yükle",
   "Windows 桌面收纳与快速启动工具。": "Windows masaüstü düzenleme ve hızlı başlatma aracı.",
-  "界面与功能受常见启动器启发，但为独立实现。": "Arayüz ve özellikler popüler başlatıcılardan esinlenmiş olup bağımsız olarak geliştirilmiştir.",
   "替换（先自动备份）": "Değiştir (önce otomatik yedekle)",
   "合并": "Birleştir",
   "同时使用导入包里的设置": "İçe aktarılan paketteki ayarları da uygula",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Hazır ayar veya düz renk kullanın, ardından opaklık uygulayın.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Net kırılma merceği (neredeyse bulanıklık yok); Apple / shuding sıvı camına yakın.",
   "高透 + 轻度雾面，细描边高光。": "Yüksek şeffaflık, hafif buğu ve ince kenar ışıltısı.",
-  "大模糊雾面毛玻璃。": "Yoğun bulanık buzlu cam."
+  "大模糊雾面毛玻璃。": "Yoğun bulanık buzlu cam.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "DeskTidy masaüstünü toplarken size zaman kazandırdıysa, bir kahve ısmarlayarak destek olmaya samimiyetle davet ederim.",
+  "悬浮窗": "Yüzen pencere",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Paneli açmak için masaüstünde siyah kedi yüzen girişini gösterir.",
+  "程序名称": "Program adı",
+  "显示在主面板左上角，默认 Tidy。": "Ana panelin sol üstünde görünür. Varsayılan: Tidy.",
+  "显示悬浮球": "Yüzen topu göster",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "Bu uygulama kişisel alışkanlıklara göre özelleştirilmiştir. Özelleştirme için: michaellu2026@hotmail.com."
 }

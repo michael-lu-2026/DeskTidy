@@ -976,8 +976,23 @@ html[data-animations="off"] .shell { animation: none; }
   padding: 0 8px;
   font-size: 12px;
 }
-.set-main { flex: 1; overflow: auto; padding: 24px; }
+.set-main { flex: 1; overflow: auto; padding: 24px; display: flex; flex-direction: column; }
 .set-main h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.about-pane {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  padding-bottom: 132px;
+  box-sizing: border-box;
+}
+.about-cat {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.28));
+}
+.about-cat-svg { display: block; }
 .block { margin-bottom: 32px; }
 .control { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .control .copy { display: flex; flex-direction: column; gap: 4px; }

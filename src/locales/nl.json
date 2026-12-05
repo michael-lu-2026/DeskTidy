@@ -203,7 +203,6 @@
   "还没有自动备份。": "Nog geen automatische back-ups.",
   "用这份备份恢复": "Herstellen met deze back-up",
   "Windows 桌面收纳与快速启动工具。": "Hulpmiddel voor Windows om je bureaublad te ordenen en apps snel te starten.",
-  "界面与功能受常见启动器启发，但为独立实现。": "De interface en functies zijn geïnspireerd op bekende launchers, maar onafhankelijk ontwikkeld.",
   "替换（先自动备份）": "Vervangen (eerst automatische back-up)",
   "合并": "Samenvoegen",
   "同时使用导入包里的设置": "Ook instellingen uit het importpakket toepassen",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Gebruik een voorinstelling of effen kleur, daarna dekking.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Heldere brekingslens (bijna geen blur), geïnspireerd op Apple-/shuding-vloeibaar glas.",
   "高透 + 轻度雾面，细描边高光。": "Zeer helder met lichte waas en dunne highlight-randen.",
-  "大模糊雾面毛玻璃。": "Sterk wazig matglas."
+  "大模糊雾面毛玻璃。": "Sterk wazig matglas.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "Als DeskTidy je tijd heeft bespaard bij het opruimen van je bureaublad, nodig ik je van harte uit om een koffie voor me te kopen.",
+  "悬浮窗": "Zwevend venster",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Toont de zwarte-kat-floater op het bureaublad om het paneel te openen.",
+  "程序名称": "Programmanaam",
+  "显示在主面板左上角，默认 Tidy。": "Linksboven in het hoofdpaneel. Standaard: Tidy.",
+  "显示悬浮球": "Zwevend venster tonen",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "Deze app is aangepast aan persoonlijke gewoonten. Voor maatwerk: michaellu2026@hotmail.com."
 }

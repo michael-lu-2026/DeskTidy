@@ -2,6 +2,7 @@ mod backdrop;
 mod commands;
 mod filedrop;
 mod hotkeys;
+mod i18n_tray;
 mod launch;
 mod logsetup;
 mod model;

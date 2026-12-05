@@ -203,7 +203,6 @@
   "还没有自动备份。": "Chưa có bản sao lưu tự động.",
   "用这份备份恢复": "Khôi phục bằng bản sao lưu này",
   "Windows 桌面收纳与快速启动工具。": "Công cụ sắp xếp màn hình nền và khởi chạy nhanh cho Windows.",
-  "界面与功能受常见启动器启发，但为独立实现。": "Giao diện và tính năng lấy cảm hứng từ các trình khởi chạy phổ biến, nhưng được xây dựng độc lập.",
   "替换（先自动备份）": "Thay thế (tự động sao lưu trước)",
   "合并": "Gộp",
   "同时使用导入包里的设置": "Đồng thời áp dụng cài đặt từ gói nhập",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Dùng preset hoặc màu đặc, rồi chồng độ trong suốt.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Thấu kính khúc xạ rõ (hầu như không mờ), theo phong cách kính lỏng Apple / shuding.",
   "高透 + 轻度雾面，细描边高光。": "Độ trong cao + hơi sương nhẹ, viền highlight mỏng.",
-  "大模糊雾面毛玻璃。": "Kính mờ với độ làm mờ lớn."
+  "大模糊雾面毛玻璃。": "Kính mờ với độ làm mờ lớn.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "Nếu DeskTidy giúp bạn tiết kiệm thời gian dọn dẹp màn hình, xin trân trọng mời bạn mời tôi một ly cà phê để ủng hộ.",
+  "悬浮窗": "Cửa sổ nổi",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Hiện quả cầu mèo đen trên màn hình để mở bảng.",
+  "程序名称": "Tên chương trình",
+  "显示在主面板左上角，默认 Tidy。": "Hiện ở góc trên trái bảng chính. Mặc định: Tidy.",
+  "显示悬浮球": "Hiện cửa sổ nổi",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "Ứng dụng này được tùy chỉnh theo thói quen cá nhân. Cần chỉnh sửa riêng, liên hệ michaellu2026@hotmail.com."
 }

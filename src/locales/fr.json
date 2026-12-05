@@ -203,7 +203,6 @@
   "还没有自动备份。": "Aucune sauvegarde automatique pour le moment.",
   "用这份备份恢复": "Restaurer cette sauvegarde",
   "Windows 桌面收纳与快速启动工具。": "Outil Windows d'organisation du Bureau et de lancement rapide.",
-  "界面与功能受常见启动器启发，但为独立实现。": "Interface et fonctionnalités inspirées des lanceurs courants, mais implémentées de façon indépendante.",
   "替换（先自动备份）": "Remplacer (sauvegarde automatique préalable)",
   "合并": "Fusionner",
   "同时使用导入包里的设置": "Appliquer également les paramètres du pack importé",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Utilisez un préréglage ou une couleur unie, puis l’opacité.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Lentille réfractive nette (presque sans flou), inspirée du verre liquide Apple / shuding.",
   "高透 + 轻度雾面，细描边高光。": "Très transparent avec un léger voile et de fins reflets sur les bords.",
-  "大模糊雾面毛玻璃。": "Verre dépoli à fort flou."
+  "大模糊雾面毛玻璃。": "Verre dépoli à fort flou.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "Si DeskTidy vous a fait gagner du temps à ranger le Bureau, vous êtes chaleureusement invité à m’offrir un café.",
+  "悬浮窗": "Flottant",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Affiche le chat noir flottant sur le Bureau pour ouvrir le panneau.",
+  "程序名称": "Nom de l'app",
+  "显示在主面板左上角，默认 Tidy。": "Affiché en haut à gauche du panneau. Par défaut : Tidy.",
+  "显示悬浮球": "Afficher le flottant",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "Cette application est personnalisée selon les habitudes. Pour une adaptation, contactez michaellu2026@hotmail.com."
 }

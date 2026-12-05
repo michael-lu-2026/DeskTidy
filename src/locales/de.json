@@ -203,7 +203,6 @@
   "还没有自动备份。": "Noch keine automatische Sicherung vorhanden.",
   "用这份备份恢复": "Mit dieser Sicherung wiederherstellen",
   "Windows 桌面收纳与快速启动工具。": "Windows-Tool für Desktop-Organisation und Schnellstart.",
-  "界面与功能受常见启动器启发，但为独立实现。": "Oberfläche und Funktionen sind von gängigen Launchern inspiriert, aber eigenständig umgesetzt.",
   "替换（先自动备份）": "Ersetzen (zuerst automatisch sichern)",
   "合并": "Zusammenführen",
   "同时使用导入包里的设置": "Einstellungen aus dem Importpaket ebenfalls übernehmen",
@@ -282,5 +281,12 @@
   "使用预设或纯色，再叠透明度。": "Vorgabe oder Vollfarbe verwenden, dann Decität anwenden.",
   "清晰折射透镜（几乎不模糊），对标 Apple / shuding 液态玻璃。": "Klare Brechungslinse (kaum Unschärfe), angelehnt an Apple-/shuding-Flüssigglas.",
   "高透 + 轻度雾面，细描边高光。": "Hohe Klarheit mit leichtem Schleier und feinen Kantenlichtern.",
-  "大模糊雾面毛玻璃。": "Stark unscharfes Milchglas."
+  "大模糊雾面毛玻璃。": "Stark unscharfes Milchglas.",
+  "如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。": "Wenn DeskTidy Ihnen Zeit beim Aufräumen des Desktops gespart hat, lade ich Sie herzlich ein, mir einen Kaffee auszugeben.",
+  "悬浮窗": "Schwebekugel",
+  "打开后桌面出现小黑猫入口，点击可呼出面板。": "Zeigt die schwarze Katze auf dem Desktop zum Öffnen des Panels.",
+  "程序名称": "Programmname",
+  "显示在主面板左上角，默认 Tidy。": "Oben links im Hauptpanel. Standard: Tidy.",
+  "显示悬浮球": "Schwebekugel anzeigen",
+  "本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。": "Diese App ist nach persönlichen Gewohnheiten angepasst. Für Anpassungen: michaellu2026@hotmail.com."
 }

@@ -68,7 +68,7 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> Result<(), String> {
         _ => "settings.html".into(),
     };
     let window = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
-        .title("DeskTidy 设置")
+        .title("设置")
         .inner_size(840.0, 600.0)
         .min_inner_size(640.0, 480.0)
         .center()

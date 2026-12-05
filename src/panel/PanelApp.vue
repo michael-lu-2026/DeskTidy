@@ -1685,7 +1685,7 @@ function captureHotkey(event: KeyboardEvent) {
         @mouseleave="onSearchAreaLeave"
       >
         <div class="brand">
-          <span class="brand-name">Tidy</span>
+          <span class="brand-name">{{ settings?.general.programName?.trim() || "Tidy" }}</span>
           <svg class="cat-eyes" viewBox="0 0 44 16" width="44" height="16" aria-hidden="true" @pointerdown.stop>
             <g class="cat-eye">
               <path class="eye-shape" d="M2 4.5 C7.5 2.5 14.5 5.2 18.5 10.5 C13 12.6 5.5 11.2 2 4.5 Z" />

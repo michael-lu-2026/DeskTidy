@@ -52,13 +52,28 @@ async function change(recipe: (draft: Settings) => void) {
 function applyPreset(id: string) {
   const preset = PRESETS.find((item) => item.id === id);
   if (!preset) return;
+  const mist = PRESETS.find((item) => item.id === "mist-blue");
+  const midnight = PRESETS.find((item) => item.id === "midnight");
   void change((draft) => {
     draft.appearance.skinId = preset.id;
     draft.appearance.customSkinId = null;
     draft.appearance.theme = preset.theme;
     draft.appearance.accentColor = preset.accent;
     draft.appearance.material = preset.material;
+    draft.appearance.opacity = preset.opacity;
     draft.appearance.bgColor = null;
+    // 天青：浅/深各用雾蓝、午夜强调色，随系统切换
+    if (preset.id === "system-auto") {
+      draft.appearance.accentColorLight = mist?.accent ?? "#3A7A9C";
+      draft.appearance.accentColorDark = midnight?.accent ?? "#6E7CFF";
+      draft.appearance.accentColor = resolvedDark("system")
+        ? draft.appearance.accentColorDark
+        : draft.appearance.accentColorLight;
+    } else if (preset.theme === "light") {
+      draft.appearance.accentColorLight = preset.accent;
+    } else if (preset.theme === "dark") {
+      draft.appearance.accentColorDark = preset.accent;
+    }
   });
 }
 

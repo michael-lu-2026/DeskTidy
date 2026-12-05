@@ -293,8 +293,25 @@ function resetEngines() {
       <section v-if="pane === 'general'">
         <h2>{{ t("general.title") }}</h2>
         <div class="control">
+          <div class="copy"><strong>{{ t("程序名称") }}</strong><span class="hint">{{ t("显示在主面板左上角，默认 Tidy。") }}</span></div>
+          <input
+            class="panel-row-input"
+            :value="settings.general.programName"
+            maxlength="32"
+            placeholder="Tidy"
+            @change="change(s => { s.general.programName = ($event.target as HTMLInputElement).value.trim() || 'Tidy' })"
+          />
+        </div>
+        <div class="control">
           <div class="copy"><strong>{{ t("general.autostart") }}</strong><span class="hint">{{ t("开机后只出现在托盘，不会弹出面板。") }}</span></div>
           <button class="switch" :class="{ on: settings.general.autostart }" @click="toggleAutostart(!settings.general.autostart)"><i></i></button>
+        </div>
+        <div class="control">
+          <div class="copy"><strong>{{ t("悬浮窗") }}</strong><span class="hint">{{ t("打开后桌面出现小黑猫入口，点击可呼出面板。") }}</span></div>
+          <div class="row">
+            <button class="switch" :class="{ on: settings.invoke.floater.enabled }" @click="change(s => { s.invoke.floater.enabled = !s.invoke.floater.enabled })"><i></i></button>
+            <button class="ghost" :disabled="!settings.invoke.floater.enabled" @click="api.resetFloater().then(() => ui.toast(t('已重置悬浮入口位置')))">{{ t("重置位置") }}</button>
+          </div>
         </div>
         <div class="control">
           <div class="copy"><strong>{{ t("general.language") }}</strong><span class="hint">{{ t("general.languageHint") }}</span></div>
@@ -458,13 +475,6 @@ function resetEngines() {
           </div>
           <button class="switch" :class="{ on: settings.invoke.middleClick.enabled }" @click="change(s => { s.invoke.middleClick.enabled = !s.invoke.middleClick.enabled })"><i></i></button>
         </div>
-        <div class="control">
-          <div class="copy"><strong>{{ t("悬浮入口") }}</strong><span class="hint">{{ t("打开后桌面出现圆形入口，点击可呼出面板。") }}</span></div>
-          <div class="row">
-            <button class="switch" :class="{ on: settings.invoke.floater.enabled }" @click="change(s => { s.invoke.floater.enabled = !s.invoke.floater.enabled })"><i></i></button>
-            <button class="ghost" :disabled="!settings.invoke.floater.enabled" @click="api.resetFloater().then(() => ui.toast(t('已重置悬浮入口位置')))">{{ t("重置位置") }}</button>
-          </div>
-        </div>
       </section>
 
       <section v-else-if="pane === 'search'">
@@ -505,11 +515,51 @@ function resetEngines() {
         </div>
       </section>
 
-      <section v-else>
+      <section v-else class="about-pane">
         <h2>{{ t("关于") }}</h2>
         <p>DeskTidy {{ version }}</p>
         <p class="hint">{{ t("Windows 桌面收纳与快速启动工具。") }}</p>
-        <p class="hint">{{ t("界面与功能受常见启动器启发，但为独立实现。") }}</p>
+        <p class="hint">{{ t("本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。") }}</p>
+        <p class="hint">{{ t("如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。") }}</p>
+        <div class="about-cat" aria-hidden="true">
+          <svg class="about-cat-svg" viewBox="0 0 100 100" width="120" height="120">
+            <path
+              d="M62 88 C75 88 81 80 79 71 C77 63 72 60 76 54 C79 50 85 50 86 53 C87 55 83 57 81 56 C78 58 81 63 83 70 C86 81 79 92 62 91 Z"
+              fill="#07080b"
+            />
+            <path
+              d="M46 56 C44 63 42 70 43 78 C43 85 45 90 48 91 L60 91 C67 91 71 84 68 76 C65 69 61 64 59 56 Z"
+              fill="#07080b"
+            />
+            <path d="M47 73 C46.5 80 47.5 86 48.5 90" fill="none" stroke="#1e2029" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M55.5 73 C55 80 54.5 86 54 90" fill="none" stroke="#1e2029" stroke-width="1.4" stroke-linecap="round" />
+            <g transform="rotate(-11 50 42)">
+              <path d="M26 44 Q18 44 13 48" fill="none" stroke="#07080b" stroke-width="1.3" stroke-linecap="round" />
+              <path d="M26 47 Q19 48 14 53" fill="none" stroke="#07080b" stroke-width="1.2" stroke-linecap="round" />
+              <path d="M27 50 Q21 52 17 57" fill="none" stroke="#07080b" stroke-width="1.1" stroke-linecap="round" />
+              <path d="M74 44 Q82 44 87 48" fill="none" stroke="#07080b" stroke-width="1.3" stroke-linecap="round" />
+              <path d="M74 47 Q81 48 86 53" fill="none" stroke="#07080b" stroke-width="1.2" stroke-linecap="round" />
+              <path d="M73 50 Q79 52 83 57" fill="none" stroke="#07080b" stroke-width="1.1" stroke-linecap="round" />
+              <path d="M27 36 C24 25 25 14 29 12 C34 11 41 18 45 24 Z" fill="#07080b" />
+              <path d="M73 36 C76 25 75 14 71 12 C66 11 59 18 55 24 Z" fill="#07080b" />
+              <path d="M29 33 C27.5 25 28.5 18 31 16.5 C34.5 16 39 21 41.5 25 Z" fill="#1b1c22" />
+              <path d="M71 33 C72.5 25 71.5 18 69 16.5 C65.5 16 61 21 58.5 25 Z" fill="#1b1c22" />
+              <ellipse cx="50" cy="41" rx="25" ry="19.5" fill="#07080b" />
+              <g>
+                <circle cx="39.5" cy="42.5" r="6.8" fill="#8ce84b" />
+                <circle cx="40.6" cy="42.3" r="5.1" fill="#07080b" />
+                <circle cx="42.3" cy="40.2" r="1.9" fill="#ffffff" />
+                <circle cx="38.2" cy="44.8" r="0.9" fill="#ffffff" opacity="0.85" />
+              </g>
+              <g>
+                <circle cx="60.5" cy="42.5" r="6.8" fill="#8ce84b" />
+                <circle cx="59.4" cy="42.3" r="5.1" fill="#07080b" />
+                <circle cx="61.2" cy="40.2" r="1.9" fill="#ffffff" />
+                <circle cx="57.2" cy="44.8" r="0.9" fill="#ffffff" opacity="0.85" />
+              </g>
+            </g>
+          </svg>
+        </div>
       </section>
     </main>
     <div v-if="ui.toasts.length" class="toast">{{ ui.toasts[0].text }}</div>
