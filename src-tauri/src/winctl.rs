@@ -1,0 +1,793 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+
+use crate::model::WindowFile;
+use crate::platform;
+use crate::state::{DeskState, EdgeRun};
+use crate::store;
+
+pub fn create_panel(app: &AppHandle, show: bool) -> Result<(), String> {
+    let state = app.state::<DeskState>();
+    let window_file = state.window_or_default();
+    let width = window_file.panel.width.clamp(420.0, 4000.0);
+    let height = window_file.panel.height.clamp(320.0, 3000.0);
+    // 默认不置顶；仅锁定面板时才 always-on-top，未锁定时可被其他窗口遮挡
+    let window = WebviewWindowBuilder::new(app, "panel", WebviewUrl::App("panel.html".into()))
+        .title("DeskTidy")
+        .inner_size(width, height)
+        .min_inner_size(420.0, 320.0)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(false)
+        .skip_taskbar(true)
+        .visible(false)
+        .resizable(true)
+        .shadow(true)
+        .focused(false)
+        .build()
+        .map_err(|e| format!("无法创建面板：{e}"))?;
+    let app_handle = app.clone();
+    window.on_window_event(move |event| handle_panel_event(&app_handle, event));
+    apply_material_all(app);
+    crate::filedrop::attach(app);
+    if show {
+        let _ = show_panel(app, "startup");
+    }
+    Ok(())
+}
+
+/// 仅「已锁定且未打开设置」时主面板置顶；打开设置时主面板/设置都可被其他窗口遮挡，但不失焦隐藏
+pub fn apply_panel_topmost(app: &AppHandle) {
+    let pinned = app.state::<DeskState>().panel_pinned.load(Ordering::SeqCst);
+    let settings_open = app.get_webview_window("settings").is_some();
+    if let Some(panel) = app.get_webview_window("panel") {
+        let _ = panel.set_always_on_top(pinned && !settings_open);
+    }
+}
+
+pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> Result<(), String> {
+    // 设置窗不置顶：可被其他应用遮挡；存在时由 maybe_blur_hide 保住主面板不收起
+    if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.set_always_on_top(false);
+        apply_panel_topmost(app);
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        if let Some(tab) = tab {
+            let _ = app.emit("settings:tab", tab);
+        }
+        return Ok(());
+    }
+    let url = match tab {
+        Some(t) if !t.is_empty() => format!("settings.html?tab={t}"),
+        _ => "settings.html".into(),
+    };
+    let window = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
+        .title("DeskTidy 设置")
+        .inner_size(840.0, 600.0)
+        .min_inner_size(640.0, 480.0)
+        .center()
+        .resizable(true)
+        .always_on_top(false)
+        .visible(true)
+        .build()
+        .map_err(|e| format!("无法打开设置：{e}"))?;
+    apply_panel_topmost(app);
+    let app_handle = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+            apply_panel_topmost(&app_handle);
+            if let Some(panel) = app_handle.get_webview_window("panel") {
+                if panel.is_visible().unwrap_or(false) {
+                    let _ = panel.set_focus();
+                }
+            }
+            nudge_blur_hide(&app_handle);
+        }
+    });
+    let _ = window.set_focus();
+    Ok(())
+}
+
+pub fn ensure_floater(app: &AppHandle) -> Result<(), String> {
+    if app.get_webview_window("floater").is_some() {
+        return Ok(());
+    }
+    let _window = WebviewWindowBuilder::new(app, "floater", WebviewUrl::App("floater.html".into()))
+        .title("DeskTidy")
+        .inner_size(68.0, 68.0)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .visible(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    place_floater(app, None, None);
+    Ok(())
+}
+
+fn panel_target_center(app: &AppHandle) -> Option<(f64, f64, f64)> {
+    let state = app.state::<DeskState>();
+    let settings = state.settings_or_default();
+    let wf = state.window_or_default();
+    let monitor = app.primary_monitor().ok().flatten()?;
+    let pos = monitor.position();
+    let size = monitor.size();
+    let scale = monitor.scale_factor();
+    let (tx, ty) = match settings.panel.position_mode.as_str() {
+        "cursor" => cursor_xy().map(|(x, y)| (x as f64, y as f64)).unwrap_or((
+            pos.x as f64 + size.width as f64 / 2.0,
+            pos.y as f64 + size.height as f64 / 2.0,
+        )),
+        "remember" => {
+            if let (Some(rx), Some(ry)) = (wf.panel.x, wf.panel.y) {
+                (rx + (wf.panel.width * scale) / 2.0, ry + (wf.panel.height * scale) / 2.0)
+            } else {
+                (pos.x as f64 + size.width as f64 / 2.0, pos.y as f64 + size.height as f64 / 2.0)
+            }
+        }
+        _ => (
+            pos.x as f64 + size.width as f64 / 2.0,
+            pos.y as f64 + size.height as f64 / 2.0,
+        ),
+    };
+    Some((tx - 34.0 * scale, ty - 34.0 * scale, scale))
+}
+
+pub fn pounce_floater(app: &AppHandle) -> Result<(), String> {
+    if let Some(floater) = app.get_webview_window("floater") {
+        let start = floater.outer_position().ok();
+        let target = panel_target_center(app);
+        if let (Some(start), Some((target_x, target_y, scale))) = (start, target) {
+            let sx = start.x as f64;
+            let sy = start.y as f64;
+            let dx = target_x - sx;
+            let dy = target_y - sy;
+            let flip_x = dx < 0.0;
+            // 计算扑出时的倾角（限制在自然俯仰范围内）
+            let raw_angle = dy.atan2(dx.abs().max(1.0)).to_degrees();
+            let angle = raw_angle.clamp(-38.0, 38.0);
+            let _ = app.emit(
+                "floater:pounce",
+                json!({ "flipX": flip_x, "angle": angle }),
+            );
+            // 等待小猫弓腰蓄力（260ms）
+            std::thread::sleep(Duration::from_millis(260));
+            // 舒缓地沿抛物线扑向窗口目标位置（约 500ms），前端在快到达时逐渐淡出
+            let steps = 28;
+            for i in 1..=steps {
+                let t = i as f64 / steps as f64;
+                let ease = 1.0 - (1.0 - t).powi(3);
+                let arc = -(t * std::f64::consts::PI).sin() * 56.0 * scale;
+                let nx = sx + dx * ease;
+                let ny = sy + dy * ease + arc;
+                let _ = floater.set_position(PhysicalPosition::new(nx, ny));
+                std::thread::sleep(Duration::from_millis(18));
+            }
+            let _ = floater.hide();
+            let _ = floater.set_position(PhysicalPosition::new(sx, sy));
+        } else {
+            let _ = floater.hide();
+        }
+    }
+    show_panel(app, "floater")
+}
+
+pub fn restore_floater_if_enabled(app: &AppHandle) {
+    let state = app.state::<DeskState>();
+    if !state.settings_or_default().invoke.floater.enabled {
+        return;
+    }
+    if state
+        .floater_session_hidden
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        return;
+    }
+    if let Some(floater) = app.get_webview_window("floater") {
+        let _ = floater.show();
+        let _ = app.emit("floater:appear", ());
+    }
+}
+
+/// 展开悬浮球菜单：按工作区边缘夹紧位置，避免贴边显示不全。返回小球原始物理坐标以便关闭时还原。
+pub fn prepare_floater_menu(app: &AppHandle, width: f64, height: f64) -> Result<(f64, f64), String> {
+    let floater = app
+        .get_webview_window("floater")
+        .ok_or_else(|| "悬浮球窗口不存在".to_string())?;
+    let pos = floater.outer_position().map_err(|e| e.to_string())?;
+    let scale = floater.scale_factor().unwrap_or(1.0);
+    let phys_w = (width * scale).round() as i32;
+    let phys_h = (height * scale).round() as i32;
+    let pad = (8.0 * scale).round() as i32;
+    let (left, top, right, bottom) = work_area_at(pos.x, pos.y);
+    let mut x = pos.x;
+    let mut y = pos.y;
+    // 右侧不够 → 向左展开；底部不够 → 向上展开
+    if x + phys_w > right - pad {
+        x = right - pad - phys_w;
+    }
+    if y + phys_h > bottom - pad {
+        y = bottom - pad - phys_h;
+    }
+    if x < left + pad {
+        x = left + pad;
+    }
+    if y < top + pad {
+        y = top + pad;
+    }
+    let _ = floater.set_size(tauri::Size::Logical(LogicalSize::new(width, height)));
+    let _ = floater.set_position(PhysicalPosition::new(x as f64, y as f64));
+    Ok((pos.x as f64, pos.y as f64))
+}
+
+pub fn restore_floater_ball(app: &AppHandle, x: f64, y: f64) -> Result<(), String> {
+    let floater = app
+        .get_webview_window("floater")
+        .ok_or_else(|| "悬浮球窗口不存在".to_string())?;
+    let _ = floater.set_size(tauri::Size::Logical(LogicalSize::new(68.0, 68.0)));
+    let _ = floater.set_position(PhysicalPosition::new(x, y));
+    Ok(())
+}
+
+fn work_area_at(x: i32, y: i32) -> (i32, i32, i32, i32) {
+    #[cfg(windows)]
+    {
+        use std::mem::size_of;
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::Graphics::Gdi::{
+            GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        };
+        unsafe {
+            let hmon = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(hmon, &mut info).as_bool() {
+                let r = info.rcWork;
+                return (r.left, r.top, r.right, r.bottom);
+            }
+        }
+    }
+    // 回退：主屏全屏范围
+    (0, 0, 1920, 1080)
+}
+
+pub fn close_floater(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("floater") {
+        let _ = window.close();
+    }
+}
+
+pub fn place_floater(app: &AppHandle, x: Option<f64>, y: Option<f64>) {
+    let Some(window) = app.get_webview_window("floater") else { return };
+    let (x, y) = match (x, y) {
+        (Some(x), Some(y)) => (x, y),
+        _ => default_floater_pos(app),
+    };
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+fn default_floater_pos(app: &AppHandle) -> (f64, f64) {
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let pos = monitor.position();
+        let size = monitor.size();
+        let scale = monitor.scale_factor();
+        // 考虑 DPI 缩放：56px 逻辑宽 + 16px 右边距，完整露出整只小黑猫和尾巴
+        let x = pos.x as f64 + size.width as f64 - (68.0 + 16.0) * scale;
+        let y = pos.y as f64 + (size.height as f64 / 2.0) - 34.0 * scale;
+        return (x, y);
+    }
+    (40.0, 40.0)
+}
+
+pub fn move_floater(app: &AppHandle, x: f64, y: f64) -> Result<(), String> {
+    place_floater(app, Some(x), Some(y));
+    let state = app.state::<DeskState>();
+    if state.window_locked.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    let mut window = state.window_or_default();
+    window.floater.x = Some(x);
+    window.floater.y = Some(y);
+    store::save_window(&state.paths, &window)?;
+    *state.window_file.lock().unwrap() = Some(window);
+    Ok(())
+}
+
+pub fn reset_floater(app: &AppHandle) -> Result<(), String> {
+    let (x, y) = default_floater_pos(app);
+    move_floater(app, x, y)
+}
+
+pub fn show_panel(app: &AppHandle, source: &str) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("panel") else {
+        return Err("面板还没有创建".into());
+    };
+    app.state::<DeskState>().hide_gen.fetch_add(1, Ordering::SeqCst);
+    if source != "edge" {
+        app.state::<DeskState>()
+            .edge
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|edge| edge.owned.store(false, Ordering::SeqCst));
+    }
+    place_panel(app, source == "edge");
+    let _ = window.show();
+    apply_panel_topmost(app);
+    crate::filedrop::attach(app);
+    let _ = window.set_focus();
+    let _ = app.emit("panel:shown", json!({ "source": source }));
+    refresh_tray(app);
+    Ok(())
+}
+
+pub fn hide_panel(app: &AppHandle) {
+    let state = app.state::<DeskState>();
+    let animate = state.settings_or_default().appearance.animations && state.animations.load(Ordering::SeqCst);
+    let gen = state.hide_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    if animate {
+        let _ = app.emit("panel:hide-anim", ());
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(140));
+            if app2.state::<DeskState>().hide_gen.load(Ordering::SeqCst) == gen {
+                finish_hide(&app2);
+            }
+        });
+    } else {
+        finish_hide(app);
+    }
+}
+
+fn finish_hide(app: &AppHandle) {
+    let state = app.state::<DeskState>();
+    if state.panel_pinned.swap(false, Ordering::SeqCst) {
+        let _ = app.emit("panel:lock", json!({ "locked": false }));
+    }
+    if let Some(window) = app.get_webview_window("panel") {
+        let _ = window.set_always_on_top(false);
+        let _ = window.hide();
+    }
+    restore_floater_if_enabled(app);
+    if let Some(edge) = app.state::<DeskState>().edge.lock().unwrap().as_ref() {
+        edge.owned.store(false, Ordering::SeqCst);
+    }
+    let _ = app.emit("panel:hidden", json!({ "source": "hide" }));
+    refresh_tray(app);
+}
+
+pub fn toggle_panel(app: &AppHandle, source: &str) -> Result<(), String> {
+    let visible = app
+        .get_webview_window("panel")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    if visible {
+        hide_panel(app);
+        Ok(())
+    } else {
+        show_panel(app, source)
+    }
+}
+
+pub fn panel_visible(app: &AppHandle) -> bool {
+    app.get_webview_window("panel")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false)
+}
+
+fn place_panel(app: &AppHandle, edge: bool) {
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let state = app.state::<DeskState>();
+    let settings = state.settings_or_default();
+    let saved = state.window_or_default();
+    if edge && settings.invoke.edge_dock.enabled {
+        if let Some((x, y)) = edge_point(app, &settings.invoke.edge_dock.edge, &settings.invoke.edge_dock.monitor) {
+            let _ = window.set_position(PhysicalPosition::new(x, y));
+            return;
+        }
+    }
+    match settings.panel.position_mode.as_str() {
+        "remember" => {
+            if let (Some(x), Some(y)) = (saved.panel.x, saved.panel.y) {
+                let _ = window.set_position(PhysicalPosition::new(x, y));
+                return;
+            }
+            center_panel(app);
+        }
+        "cursor" => position_near_cursor(app),
+        _ => center_panel(app),
+    }
+}
+
+fn center_panel(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let monitor = cursor_monitor(app).or_else(|| app.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let pos = monitor.position();
+    let size = monitor.size();
+    let outer = window.outer_size().unwrap_or(tauri::PhysicalSize::new(720, 520));
+    let x = pos.x + (size.width as i32 - outer.width as i32) / 2;
+    let y = pos.y + (size.height as i32 - outer.height as i32) / 2;
+    let _ = window.set_position(PhysicalPosition::new(x as f64, y as f64));
+}
+
+fn position_near_cursor(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let (cx, cy) = cursor_xy().unwrap_or((200, 200));
+    let outer = window.outer_size().unwrap_or(tauri::PhysicalSize::new(720, 520));
+    let monitor = cursor_monitor(app).or_else(|| app.primary_monitor().ok().flatten());
+    let (mut x, mut y) = (cx as f64 + 12.0, cy as f64 + 12.0);
+    if let Some(monitor) = monitor {
+        let pos = monitor.position();
+        let size = monitor.size();
+        let max_x = pos.x as f64 + size.width as f64 - outer.width as f64 - 8.0;
+        let max_y = pos.y as f64 + size.height as f64 - outer.height as f64 - 8.0;
+        x = x.clamp(pos.x as f64 + 8.0, max_x.max(pos.x as f64));
+        y = y.clamp(pos.y as f64 + 8.0, max_y.max(pos.y as f64));
+    }
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+fn cursor_monitor(app: &AppHandle) -> Option<tauri::Monitor> {
+    let (x, y) = cursor_xy()?;
+    let monitors = app.available_monitors().ok()?;
+    monitors.into_iter().find(|m| {
+        let pos = m.position();
+        let size = m.size();
+        x >= pos.x && y >= pos.y && x < pos.x + size.width as i32 && y < pos.y + size.height as i32
+    })
+}
+
+fn cursor_xy() -> Option<(i32, i32)> {
+    #[cfg(windows)]
+    unsafe {
+        let mut pt = windows::Win32::Foundation::POINT::default();
+        windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt).ok()?;
+        return Some((pt.x, pt.y));
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+fn edge_point(app: &AppHandle, edge: &str, monitor_mode: &str) -> Option<(f64, f64)> {
+    let window = app.get_webview_window("panel")?;
+    let monitor = if monitor_mode == "cursor" {
+        cursor_monitor(app).or_else(|| app.primary_monitor().ok().flatten())
+    } else {
+        app.primary_monitor().ok().flatten()
+    }?;
+    let pos = monitor.position();
+    let size = monitor.size();
+    let outer = window.outer_size().unwrap_or(tauri::PhysicalSize::new(720, 520));
+    let x = match edge {
+        "left" => pos.x as f64,
+        "right" => pos.x as f64 + size.width as f64 - outer.width as f64,
+        _ => pos.x as f64 + (size.width as f64 - outer.width as f64) / 2.0,
+    };
+    let y = if edge == "top" {
+        pos.y as f64
+    } else {
+        pos.y as f64 + (size.height as f64 - outer.height as f64) / 2.0
+    };
+    Some((x, y))
+}
+
+pub fn apply_material_all(app: &AppHandle) {
+    let settings = app.state::<DeskState>().settings_or_default();
+    let info = platform::system_info();
+    let mut material = settings.appearance.material.clone();
+    // 液态/透明玻璃靠 CSS 折射，系统亚克力会整窗磨砂，必须关掉
+    let texture = settings.appearance.texture.as_str();
+    let liquid_like = matches!(texture, "liquid" | "clear" | "video" | "lens");
+    if liquid_like {
+        material = "none".into();
+    }
+    if material == "mica" && !info.mica {
+        material = "acrylic".into();
+    }
+    if material == "acrylic" && (!info.acrylic || !info.transparency) {
+        material = "none".into();
+    }
+    let dark = match settings.appearance.theme.as_str() {
+        "dark" => true,
+        "light" => false,
+        _ => info.dark,
+    };
+    for label in ["panel"] {
+        if let Some(window) = app.get_webview_window(label) {
+            if apply_material_window(&window, &material, dark).is_err() && material != "none" {
+                let _ = apply_material_window(&window, "none", dark);
+                let _ = app.emit("toast", json!({ "message": "当前系统用不了这种窗口材质，已改用纯色。" }));
+            }
+        }
+    }
+    app.state::<DeskState>().system_dark.store(dark, Ordering::SeqCst);
+    app.state::<DeskState>().animations.store(info.animations, Ordering::SeqCst);
+    app.state::<DeskState>().mica.store(info.mica, Ordering::SeqCst);
+    app.state::<DeskState>().transparency.store(info.transparency, Ordering::SeqCst);
+}
+
+fn apply_material_window(window: &tauri::WebviewWindow, material: &str, _dark: bool) -> Result<(), String> {
+    let _ = window_vibrancy::clear_mica(window);
+    let _ = window_vibrancy::clear_acrylic(window);
+    match material {
+        // 使用极低 alpha 的系统亚克力毛玻璃，保证失焦也保持模糊，颜色和透明度完全交给前端滑杆与配色控制
+        "mica" | "acrylic" => window_vibrancy::apply_acrylic(window, Some((0, 0, 0, 1))).map_err(|e| e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+pub fn start_edge(app: &AppHandle) {
+    if app.state::<DeskState>().edge.lock().unwrap().is_some() {
+        // 线程已在运行，每次循环会自动读取最新的 edge_dock 配置，无需重启
+        return;
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    let owned = Arc::new(AtomicBool::new(false));
+    let stop2 = stop.clone();
+    let owned2 = owned.clone();
+    let app2 = app.clone();
+    let thread = std::thread::spawn(move || edge_loop(app2, stop2, owned2));
+    app.state::<DeskState>().edge.lock().unwrap().replace(EdgeRun {
+        stop,
+        owned,
+        thread: Some(thread),
+    });
+    log::info!("边缘吸附已开启");
+}
+
+pub fn stop_edge(app: &AppHandle) {
+    if let Some(mut run) = app.state::<DeskState>().edge.lock().unwrap().take() {
+        run.stop.store(true, Ordering::SeqCst);
+        // 不在主线程 join，避免与后台线程里的窗口查询发生死锁；线程会在 50ms 内自行退出
+        let _ = run.thread.take();
+        log::info!("边缘吸附已关闭");
+    }
+}
+
+fn edge_loop(app: AppHandle, stop: Arc<AtomicBool>, owned: Arc<AtomicBool>) {
+    let mut since: Option<Instant> = None;
+    let mut left_at: Option<Instant> = None;
+    while !stop.load(Ordering::SeqCst) {
+        let settings = app.state::<DeskState>().settings_or_default();
+        let dock = settings.invoke.edge_dock;
+        if !dock.enabled {
+            std::thread::sleep(Duration::from_millis(150));
+            continue;
+        }
+        if let Some((x, y)) = cursor_xy() {
+            let hit = cursor_on_edge(&app, x, y, &dock.edge, &dock.monitor);
+            let inside = cursor_in_panel(&app, x, y);
+            if hit {
+                left_at = None;
+                if since.is_none() {
+                    since = Some(Instant::now());
+                }
+                let waited = since.unwrap_or_else(Instant::now).elapsed() >= Duration::from_millis(dock.hover_delay_ms as u64);
+                if waited && !panel_visible(&app) {
+                    owned.store(true, Ordering::SeqCst);
+                    let _ = show_panel(&app, "edge");
+                }
+            } else if inside {
+                since = None;
+                left_at = None;
+            } else {
+                since = None;
+                if owned.load(Ordering::SeqCst)
+                    && panel_visible(&app)
+                    && !app.state::<DeskState>().panel_pinned.load(Ordering::SeqCst)
+                    && app.get_webview_window("settings").is_none()
+                {
+                    if left_at.is_none() {
+                        left_at = Some(Instant::now());
+                    }
+                    if left_at.unwrap_or_else(Instant::now).elapsed() >= Duration::from_millis(280) {
+                        hide_panel(&app);
+                        owned.store(false, Ordering::SeqCst);
+                        left_at = None;
+                    }
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn cursor_on_edge(app: &AppHandle, x: i32, y: i32, edge: &str, monitor_mode: &str) -> bool {
+    let monitor = if monitor_mode == "cursor" {
+        cursor_monitor(app)
+    } else {
+        app.primary_monitor().ok().flatten()
+    };
+    let Some(monitor) = monitor else { return false };
+    let pos = monitor.position();
+    let size = monitor.size();
+    let right = pos.x + size.width as i32 - 1;
+    let bottom = pos.y + size.height as i32 - 1;
+    let on_monitor = x >= pos.x && x <= right && y >= pos.y && y <= bottom;
+    if monitor_mode == "cursor" && !on_monitor {
+        return false;
+    }
+    match edge {
+        "left" => (x - pos.x).abs() <= 2 && y >= pos.y && y <= bottom,
+        "right" => (right - x).abs() <= 2 && y >= pos.y && y <= bottom,
+        "top" => (y - pos.y).abs() <= 2 && x >= pos.x && x <= right,
+        _ => false,
+    }
+}
+
+fn left_mouse_down() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        (windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x01) as u16 & 0x8000) != 0
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+fn cursor_in_panel(app: &AppHandle, x: i32, y: i32) -> bool {
+    let Some(window) = app.get_webview_window("panel") else { return false };
+    let Ok(pos) = window.outer_position() else { return false };
+    let Ok(size) = window.outer_size() else { return false };
+    x >= pos.x - 8 && y >= pos.y - 8 && x <= pos.x + size.width as i32 + 8 && y <= pos.y + size.height as i32 + 8
+}
+
+fn handle_panel_event(app: &AppHandle, event: &tauri::WindowEvent) {
+    match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            hide_panel(app);
+        }
+        tauri::WindowEvent::Focused(false) => {
+            let app2 = app.clone();
+            std::thread::spawn(move || {
+                // 如果鼠标左键正按住（例如从桌面拖图标过来），等到鼠标抬起后再判断是否隐藏
+                let mut waited_drag = false;
+                let mut ticks = 0u32;
+                while left_mouse_down() && ticks < 750 {
+                    waited_drag = true;
+                    ticks += 1;
+                    std::thread::sleep(Duration::from_millis(40));
+                }
+                std::thread::sleep(Duration::from_millis(120));
+                if waited_drag {
+                    if let Some((x, y)) = cursor_xy() {
+                        if cursor_in_panel(&app2, x, y) {
+                            return;
+                        }
+                    }
+                }
+                maybe_blur_hide(&app2);
+            });
+        }
+        tauri::WindowEvent::Resized(size) => {
+            if size.width > 0 && size.height > 0 {
+                remember_size(app, size.width, size.height);
+            }
+        }
+        tauri::WindowEvent::Moved(pos) => remember_position(app, pos.x as f64, pos.y as f64),
+        tauri::WindowEvent::DragDrop(drop) => handle_drop(app, drop),
+        tauri::WindowEvent::ThemeChanged(theme) => {
+            let dark = matches!(theme, tauri::Theme::Dark);
+            app.state::<DeskState>().system_dark.store(dark, Ordering::SeqCst);
+            let _ = app.emit("theme:changed", if dark { "dark" } else { "light" });
+        }
+        _ => {}
+    }
+}
+
+pub fn nudge_blur_hide(app: &AppHandle) {
+    maybe_blur_hide(app);
+}
+
+fn maybe_blur_hide(app: &AppHandle) {
+    let state = app.state::<DeskState>();
+    if !state.settings_or_default().general.hide_panel_on_blur {
+        return;
+    }
+    if state.blur_suspend.load(Ordering::SeqCst) || state.panel_pinned.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(panel) = app.get_webview_window("panel") {
+        if panel.is_focused().unwrap_or(false) {
+            return;
+        }
+    }
+    if app.get_webview_window("settings").is_some() {
+        return;
+    }
+    for label in ["floater"] {
+        if let Some(window) = app.get_webview_window(label) {
+            if window.is_focused().unwrap_or(false) {
+                return;
+            }
+        }
+    }
+    if panel_visible(app) {
+        hide_panel(app);
+    }
+}
+
+fn remember_size(app: &AppHandle, width: u32, height: u32) {
+    let state = app.state::<DeskState>();
+    if state.window_locked.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let logical_w = width as f64 / scale;
+    let logical_h = height as f64 / scale;
+    if logical_w < 420.0 || logical_h < 320.0 {
+        return;
+    }
+    let mut file = state.window_or_default();
+    file.panel.width = logical_w;
+    file.panel.height = logical_h;
+    if store::save_window(&state.paths, &file).is_ok() {
+        *state.window_file.lock().unwrap() = Some(file);
+    }
+}
+
+fn remember_position(app: &AppHandle, x: f64, y: f64) {
+    let state = app.state::<DeskState>();
+    if state.window_locked.load(Ordering::SeqCst) {
+        return;
+    }
+    if state.settings_or_default().panel.position_mode != "remember" {
+        return;
+    }
+    let mut file = state.window_or_default();
+    file.panel.x = Some(x);
+    file.panel.y = Some(y);
+    if store::save_window(&state.paths, &file).is_ok() {
+        *state.window_file.lock().unwrap() = Some(file);
+    }
+}
+
+fn handle_drop(app: &AppHandle, drop: &tauri::DragDropEvent) {
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    match drop {
+        tauri::DragDropEvent::Enter { position, .. } => {
+            let _ = app.emit("drop:hover", json!({ "x": position.x / scale, "y": position.y / scale }));
+        }
+        tauri::DragDropEvent::Over { position } => {
+            let _ = app.emit("drop:hover", json!({ "x": position.x / scale, "y": position.y / scale }));
+        }
+        tauri::DragDropEvent::Drop { .. } => {
+            // 拖入文件由 filedrop.rs 的 COM 目标统一处理（emit drop:files），
+            // 这里不再重复发送，否则同一次拖放会添加两个图标。
+        }
+        tauri::DragDropEvent::Leave => {
+            let _ = app.emit("drop:leave", json!({}));
+        }
+        _ => {}
+    }
+}
+
+pub fn adopt_window_size(app: &AppHandle, file: &WindowFile) {
+    if let Some(window) = app.get_webview_window("panel") {
+        let _ = window.set_size(LogicalSize::new(file.panel.width, file.panel.height));
+    }
+}
+
+fn refresh_tray(app: &AppHandle) {
+    crate::tray::refresh(app);
+}
+
+pub fn _join(thread: JoinHandle<()>) {
+    let _ = thread;
+}

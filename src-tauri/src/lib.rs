@@ -1,0 +1,223 @@
+mod backdrop;
+mod commands;
+mod filedrop;
+mod hotkeys;
+mod launch;
+mod logsetup;
+mod model;
+mod paths;
+mod platform;
+mod shell;
+mod state;
+mod store;
+mod tray;
+mod util;
+mod watch;
+mod winctl;
+
+use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::Mutex;
+
+use tauri::Manager;
+
+use crate::paths::Paths;
+use crate::state::DeskState;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let context = tauri::generate_context!();
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let app = app.clone();
+            let panel = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let _ = winctl::show_panel(&panel, "instance");
+            });
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--hidden"]),
+        ))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(hotkeys::install_handler())
+        .setup(|app| {
+            let paths = Paths::resolve();
+            if let Err(err) = paths.ensure() {
+                log::error!("{err}");
+            }
+            logsetup::FileLog::init(paths.logs());
+            log::info!("DeskTidy 启动，便携模式 {}", paths.portable);
+            let boot = store::boot(&paths);
+            let info = platform::system_info();
+            let state = DeskState {
+                paths: paths.clone(),
+                gate: Mutex::new(()),
+                data: Mutex::new(None),
+                settings: Mutex::new(None),
+                window_file: Mutex::new(None),
+                notices: Mutex::new(Vec::new()),
+                data_locked: AtomicBool::new(false),
+                settings_locked: AtomicBool::new(false),
+                window_locked: AtomicBool::new(false),
+                blur_suspend: AtomicBool::new(false),
+                panel_pinned: AtomicBool::new(false),
+                hotkeys: Mutex::new(std::collections::HashMap::new()),
+                hotkey_ids: Mutex::new(std::collections::HashMap::new()),
+                warnings: Mutex::new(Vec::new()),
+                edge: Mutex::new(None),
+                hook: Mutex::new(None),
+                system_dark: AtomicBool::new(info.dark),
+                animations: AtomicBool::new(info.animations),
+                mica: AtomicBool::new(info.mica),
+                transparency: AtomicBool::new(info.transparency),
+                hide_gen: AtomicU64::new(0),
+                app_cache: Mutex::new(None),
+                floater_session_hidden: AtomicBool::new(false),
+            };
+            commands::adopt(&state, boot);
+            if paths.desktop_lock().exists() {
+                match platform::restore_locked_desktop(&paths) {
+                    Ok(message) => state.notices.lock().unwrap().push(store::Notice {
+                        level: "warning".into(),
+                        file: "desktop".into(),
+                        code: "desktop_restored".into(),
+                        message,
+                        bak_available: false,
+                    }),
+                    Err(message) => state.notices.lock().unwrap().push(store::Notice {
+                        level: "error".into(),
+                        file: "desktop".into(),
+                        code: "desktop_restored".into(),
+                        message,
+                        bak_available: false,
+                    }),
+                }
+                if let Some(settings) = state.settings.lock().unwrap().as_mut() {
+                    settings.desktop.hide_icons = false;
+                    let _ = store::save_settings(&paths, settings);
+                }
+            }
+            if let Some(data) = state.data.lock().unwrap().clone() {
+                shell::purge_unused_icons(&paths, &data);
+            }
+            app.manage(state);
+            commands::refresh_all_icons(app.handle());
+            if let Err(err) = tray::install(app.handle()) {
+                log::error!("{err}");
+            }
+            let hidden = std::env::args().any(|arg| arg == "--hidden");
+            if let Err(err) = winctl::create_panel(app.handle(), !hidden) {
+                log::error!("{err}");
+            }
+            let window_file = app.state::<DeskState>().window_or_default();
+            winctl::adopt_window_size(app.handle(), &window_file);
+            let settings = app.state::<DeskState>().settings_or_default();
+            if settings.invoke.floater.enabled {
+                let _ = winctl::ensure_floater(app.handle());
+                winctl::place_floater(app.handle(), window_file.floater.x, window_file.floater.y);
+            }
+            if settings.invoke.edge_dock.enabled {
+                winctl::start_edge(app.handle());
+            }
+            if settings.invoke.middle_click.enabled {
+                let _ = platform::start_hook(app.handle());
+            }
+            let _ = sync_autostart(app.handle(), settings.general.autostart);
+            let _ = hotkeys::sync(app.handle());
+            watch::sync(app.handle());
+            winctl::apply_material_all(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::startup_state,
+            commands::startup_resolve,
+            commands::data_load,
+            commands::page_create,
+            commands::page_rename,
+            commands::page_delete,
+            commands::page_reorder,
+            commands::category_create,
+            commands::category_ensure_default,
+            commands::category_rename,
+            commands::category_delete,
+            commands::category_place,
+            commands::category_reorder,
+            commands::category_set_collapsed,
+            commands::item_add_paths,
+            commands::item_add_url,
+            commands::item_add_apps,
+            commands::item_add_system_action,
+            commands::item_import_folder,
+            commands::page_sync_folder,
+            commands::page_auto_arrange,
+            commands::page_set_auto_arrange,
+            commands::item_add_folder_mirror,
+            commands::item_update,
+            commands::item_remove,
+            commands::item_place,
+            commands::item_move,
+            commands::item_launch,
+            commands::item_reveal,
+            commands::item_copy_path,
+            commands::item_paste,
+            commands::folder_mirror_list,
+            commands::folder_mirror_open,
+            commands::open_http,
+            commands::app_library_scan,
+            commands::icons_for_items,
+            commands::settings_get,
+            commands::settings_update,
+            commands::bg_image_set,
+            commands::skin_list,
+            commands::skin_import,
+            commands::skin_export,
+            commands::skin_delete,
+            commands::panel_show,
+            commands::panel_hide,
+            commands::panel_toggle,
+            commands::hotkey_set,
+            commands::autostart_set,
+            commands::desktop_icons_set,
+            commands::desktop_icons_restore,
+            commands::data_export,
+            commands::data_import,
+            commands::backup_list,
+            commands::backup_restore,
+            commands::open_data_dir,
+            commands::open_settings,
+            commands::app_quit,
+            commands::blur_set,
+            commands::panel_lock_set,
+            commands::floater_pounce,
+            commands::floater_move,
+            commands::floater_reset,
+            commands::floater_menu_state,
+            commands::floater_session_set,
+            commands::floater_prepare_menu,
+            commands::floater_restore_ball,
+            commands::onboarding_done,
+            commands::system_info,
+            commands::panel_backdrop_luma
+        ])
+        .build(context)
+        .expect("DeskTidy 启动失败");
+
+    app.run(|app, event| {
+        if let tauri::RunEvent::ExitRequested { .. } = event {
+            platform::stop_hook(app);
+            winctl::stop_edge(app);
+            let paths = app.state::<DeskState>().paths.clone();
+            let _ = platform::restore_locked_desktop(&paths);
+            log::info!("DeskTidy 退出");
+        }
+    });
+}
+
+fn sync_autostart(app: &tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    if enabled {
+        app.autolaunch().enable().map_err(|e| e.to_string())
+    } else {
+        app.autolaunch().disable().map_err(|e| e.to_string())
+    }
+}
