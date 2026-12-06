@@ -1,4 +1,4 @@
-# DeskTidy
+<h1><img src="images/logo.png" width="48" alt="小黑猫" align="absmiddle" />&nbsp;DeskTidy</h1>
 
 > 一款 Windows 桌面收纳与快速启动工具。极简风，看着简单，用着也简单，不把简单的事情复杂化。
 
