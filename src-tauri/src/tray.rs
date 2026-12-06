@@ -7,7 +7,7 @@ use crate::state::DeskState;
 use crate::winctl;
 
 pub fn install(app: &AppHandle) -> Result<(), String> {
-    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png")).map_err(|e| format!("托盘图标无效：{e}"))?;
+    let icon = Image::from_bytes(include_bytes!("../icons/tray.png")).map_err(|e| format!("托盘图标无效：{e}"))?;
     let menu = build_menu(app)?;
     let _tray = TrayIconBuilder::with_id("main")
         .icon(icon)
