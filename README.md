@@ -43,8 +43,8 @@
 - 支持液态玻璃、透明玻璃、毛玻璃等多种材质风格，可随时切换。
 
 <p align="center">
-  <img src="images/0008.jpg" width="48%" alt="透明玻璃" />
-  <img src="images/0009.jpg" width="48%" alt="毛玻璃" />
+  <img src="images/0008.jpg" width="48%" alt="液态玻璃" />
+  <img src="images/0009.jpg" width="48%" alt="液态玻璃" />
 </p>
 
 ### 其他
