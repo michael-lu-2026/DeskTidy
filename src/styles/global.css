@@ -1020,6 +1020,13 @@ html[data-animations="off"] .shell { animation: none; }
 .block { margin-bottom: 32px; }
 .control { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .control .copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+/* 快捷键设置：说明占满整行，“当前”与右侧控件同一行，Fn 提示放在最下面 */
+.control.hotkey-control { flex-direction: column; align-items: stretch; gap: 8px; }
+.hotkey-control .copy-head { display: flex; flex-direction: column; gap: 4px; }
+.hotkey-line { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+/* 需要注意的提示：琥珀色 + ⚠ 标识，区别于普通说明文字 */
+.hint.note-warn { color: #d08a12; }
+.note-mark { margin-right: 4px; }
 .program-name-input {
   flex: none;
   width: 200px;

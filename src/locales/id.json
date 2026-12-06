@@ -151,7 +151,6 @@
   "{count} 项": "{count} item",
   "呼出方式": "Cara menampilkan",
   "呼出面板快捷键": "Pintasan tampilkan panel",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "Tekan kombinasi (hingga Ctrl+Alt+Shift+Win+tombol). Saat ini: {hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "Fn di laptop adalah tombol perangkat keras dan tidak bisa ditangkap. Jika Alt+Space bentrok, gunakan Ctrl+Alt+huruf.",
   "恢复默认 Alt+Space": "Pulihkan default Alt+Space",
   "点击托盘图标切换面板": "Klik ikon baki sistem untuk buka/tutup panel",
@@ -307,5 +306,7 @@
   "右键快速添加": "Tambah cepat dengan klik kanan",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "Klik kanan pada exe, dokumen, atau pintasan, pilih \"Tambahkan ke {name}\", lalu pilih kategori.",
   "添加到分类": "Tambahkan ke kategori",
-  "{names} 等 {count} 项": "{names} … ({count} item)"
+  "{names} 等 {count} 项": "{names} … ({count} item)",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Tekan kombinasi tombol untuk merekam, maksimal Ctrl+Alt+Shift+Win+tombol utama.",
+  "当前：{hotkey}": "Saat ini: {hotkey}"
 }

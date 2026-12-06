@@ -440,17 +440,20 @@ function resetEngines() {
 
       <section v-else-if="pane === 'invoke'">
         <h2>{{ t("呼出方式") }}</h2>
-        <div class="control">
-          <div class="copy">
+        <div class="control hotkey-control">
+          <div class="copy-head">
             <strong>{{ t("呼出面板快捷键") }}</strong>
-            <span class="hint">{{ t("按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}", { hotkey: settings.invoke.togglePanelHotkey }) }}</span>
-            <span class="hint">{{ t("笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。") }}</span>
-            <span v-if="hotkeyError" class="warn-text">{{ hotkeyError }}</span>
+            <span class="hint">{{ t("按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。") }}</span>
           </div>
-          <div class="row">
-            <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureHotkey" />
-            <button class="ghost" @click="saveHotkey('Alt+Space')">{{ t("恢复默认 Alt+Space") }}</button>
+          <div class="hotkey-line">
+            <span class="hint">{{ t("当前：{hotkey}", { hotkey: settings.invoke.togglePanelHotkey }) }}</span>
+            <div class="row">
+              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureHotkey" />
+              <button class="ghost" @click="saveHotkey('Alt+Space')">{{ t("恢复默认 Alt+Space") }}</button>
+            </div>
           </div>
+          <span class="hint note-warn"><span class="note-mark" aria-hidden="true">⚠</span>{{ t("笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。") }}</span>
+          <span v-if="hotkeyError" class="warn-text">{{ hotkeyError }}</span>
         </div>
         <div class="control">
           <div class="copy"><strong>{{ t("点击托盘图标切换面板") }}</strong><span class="hint">{{ t("关闭时，单击托盘只显示面板。") }}</span></div>

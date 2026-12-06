@@ -151,7 +151,6 @@
   "{count} 项": "{count} mục",
   "呼出方式": "Cách hiển thị",
   "呼出面板快捷键": "Phím tắt hiển thị bảng",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "Nhấn tổ hợp (tối đa Ctrl+Alt+Shift+Win+phím). Hiện tại: {hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "Fn trên laptop là phím phần cứng, không bắt được. Nếu Alt+Space xung đột, dùng Ctrl+Alt+chữ.",
   "恢复默认 Alt+Space": "Khôi phục mặc định Alt+Space",
   "点击托盘图标切换面板": "Nhấp biểu tượng khay hệ thống để bật/tắt bảng",
@@ -307,5 +306,7 @@
   "右键快速添加": "Thêm nhanh bằng chuột phải",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "Nhấp chuột phải vào exe, tài liệu hoặc lối tắt, chọn \"Thêm vào {name}\", rồi chọn danh mục.",
   "添加到分类": "Thêm vào danh mục",
-  "{names} 等 {count} 项": "{names} … ({count} mục)"
+  "{names} 等 {count} 项": "{names} … ({count} mục)",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Nhấn tổ hợp phím để ghi nhận, tối đa Ctrl+Alt+Shift+Win+phím chính.",
+  "当前：{hotkey}": "Hiện tại: {hotkey}"
 }

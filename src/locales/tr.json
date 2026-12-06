@@ -151,7 +151,6 @@
   "{count} 项": "{count} öğe",
   "呼出方式": "Gösterme yöntemleri",
   "呼出面板快捷键": "Paneli göster kısayolu",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "Tuş kombinasyonuna basın (en fazla Ctrl+Alt+Shift+Win+tuş). Geçerli: {hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "Dizüstü Fn donanım tuşudur, yakalanamaz. Alt+Space çakışırsa Ctrl+Alt+harf deneyin.",
   "恢复默认 Alt+Space": "Varsayılana sıfırla (Alt+Space)",
   "点击托盘图标切换面板": "Sistem tepsisi simgesine tıklayarak paneli aç/kapat",
@@ -307,5 +306,7 @@
   "右键快速添加": "Sağ tıkla hızlı ekle",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "Bir exe, belge veya kısayola sağ tıklayın, \"{name} içine ekle\"yi seçin, ardından bir kategori seçin.",
   "添加到分类": "Kategoriye ekle",
-  "{names} 等 {count} 项": "{names} … ({count} öğe)"
+  "{names} 等 {count} 项": "{names} … ({count} öğe)",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Kaydetmek için tuş kombinasyonuna basın; en fazla Ctrl+Alt+Shift+Win+tuş.",
+  "当前：{hotkey}": "Geçerli: {hotkey}"
 }

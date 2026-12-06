@@ -151,7 +151,6 @@
   "{count} 项": "{count} itens",
   "呼出方式": "Formas de exibir",
   "呼出面板快捷键": "Atalho para exibir o painel",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "Pressione a combinação (até Ctrl+Alt+Shift+Win+tecla). Atual: {hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "Fn em notebooks é tecla de hardware e não pode ser capturada. Se Alt+Space conflitar, use Ctrl+Alt+letra.",
   "恢复默认 Alt+Space": "Restaurar padrão Alt+Space",
   "点击托盘图标切换面板": "Alternar painel ao clicar no ícone da bandeja do sistema",
@@ -307,5 +306,7 @@
   "右键快速添加": "Adicionar com botão direito",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "Clique com o botão direito num exe, documento ou atalho, escolha «Adicionar ao {name}» e depois uma categoria.",
   "添加到分类": "Adicionar à categoria",
-  "{names} 等 {count} 项": "{names} … ({count} itens)"
+  "{names} 等 {count} 项": "{names} … ({count} itens)",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Pressione uma combinação para gravar, no máximo Ctrl+Alt+Shift+Win+tecla.",
+  "当前：{hotkey}": "Atual: {hotkey}"
 }

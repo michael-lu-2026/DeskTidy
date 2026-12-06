@@ -151,7 +151,6 @@
   "{count} 项": "{count} items",
   "呼出方式": "Show Triggers",
   "呼出面板快捷键": "Show Panel Shortcut",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "Press a key combo (up to Ctrl+Alt+Shift+Win+key). Current: {hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "Laptop Fn is a hardware key and cannot be captured. If Alt+Space conflicts, try Ctrl+Alt+letter.",
   "恢复默认 Alt+Space": "Reset to Default Alt+Space",
   "点击托盘图标切换面板": "Click system tray icon to toggle panel",
@@ -307,5 +306,7 @@
   "右键快速添加": "Right-click Quick Add",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "Right-click an exe, document or shortcut, choose “Add to {name}”, then pick a category to add it to the panel.",
   "添加到分类": "Add to Category",
-  "{names} 等 {count} 项": "{names} … ({count} items)"
+  "{names} 等 {count} 项": "{names} … ({count} items)",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Press a key combination to record, up to Ctrl+Alt+Shift+Win+key.",
+  "当前：{hotkey}": "Current: {hotkey}"
 }

@@ -151,7 +151,6 @@
   "{count} 项": "{count} Elemente",
   "呼出方式": "Einblendungsmethoden",
   "呼出面板快捷键": "Tastenkombination zum Einblenden",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "Tastenkombination drücken (bis Ctrl+Alt+Shift+Win+Taste). Aktuell: {hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "Fn auf Laptops ist eine Hardware-Taste und nicht erfassbar. Bei Konflikt mit Alt+Space: Ctrl+Alt+Buchstabe.",
   "恢复默认 Alt+Space": "Standard Alt+Space wiederherstellen",
   "点击托盘图标切换面板": "Panel per Klick auf Infobereich-Symbol umschalten",
@@ -307,5 +306,7 @@
   "右键快速添加": "Schnell hinzufügen per Rechtsklick",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "Rechtsklick auf eine exe, ein Dokument oder eine Verknüpfung, „Zu {name} hinzufügen“ wählen und dann eine Kategorie auswählen.",
   "添加到分类": "Zur Kategorie hinzufügen",
-  "{names} 等 {count} 项": "{names} … ({count} Elemente)"
+  "{names} 等 {count} 项": "{names} … ({count} Elemente)",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Tastenkombination drücken zum Aufnehmen, maximal Ctrl+Alt+Shift+Win+Taste.",
+  "当前：{hotkey}": "Aktuell: {hotkey}"
 }

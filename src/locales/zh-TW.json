@@ -151,7 +151,6 @@
   "{count} 项": "{count} 項",
   "呼出方式": "呼叫方式",
   "呼出面板快捷键": "呼叫面板快速鍵",
-  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。当前：{hotkey}": "按下組合鍵即錄入，最多 Ctrl+Alt+Shift+Win+主鍵。目前：{hotkey}",
   "笔记本 Fn 是硬件键，系统捕捉不到；若默认 Alt+Space 冲突，请改成 Ctrl+Alt+字母。": "筆記型電腦 Fn 是硬體鍵，系統捕捉不到；若預設 Alt+Space 衝突，請改成 Ctrl+Alt+字母。",
   "恢复默认 Alt+Space": "恢復預設 Alt+Space",
   "点击托盘图标切换面板": "點擊系統匣圖示切換面板",
@@ -307,5 +306,7 @@
   "右键快速添加": "右鍵快速加入",
   "在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。": "在 exe、文件或捷徑上按右鍵，選擇「加入到 {name}」，再選分類即可加入面板。",
   "添加到分类": "加入到分類",
-  "{names} 等 {count} 项": "{names} 等 {count} 項"
+  "{names} 等 {count} 项": "{names} 等 {count} 項",
+  "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "按下組合鍵即錄入，最多 Ctrl+Alt+Shift+Win+主鍵。",
+  "当前：{hotkey}": "目前：{hotkey}"
 }
