@@ -473,6 +473,16 @@ struct IconSource {
 }
 
 fn icon_source(item: &Item) -> Option<IconSource> {
+    if let Some(custom) = item.custom_icon.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        if Path::new(custom).is_file() {
+            return Some(IconSource {
+                key: format!("custom:{custom}"),
+                path: Some(custom.to_string()),
+                aumid: None,
+                index: 0,
+            });
+        }
+    }
     match item.kind.as_str() {
         "store_app" => Some(IconSource {
             key: format!("store:{}", item.aumid.clone().unwrap_or_default()),
@@ -499,6 +509,15 @@ fn icon_source(item: &Item) -> Option<IconSource> {
 }
 
 fn render_icon(source: &IconSource, size: u32) -> Option<Vec<u8>> {
+    if source.aumid.is_none() {
+        if let Some(path) = source.path.as_deref() {
+            if is_raster_icon(path) {
+                if let Some(bytes) = raster_to_png(path, size) {
+                    return Some(bytes);
+                }
+            }
+        }
+    }
     if let Some(aumid) = &source.aumid {
         let parsing = format!("shell:AppsFolder\\{aumid}");
         if let Some(bytes) = extract_path_icon(&parsing, 0, size) {
@@ -674,6 +693,98 @@ fn download_as_png(url: &str) -> Option<Vec<u8>> {
     let mut png = Vec::new();
     image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
     Some(png)
+}
+
+fn is_raster_icon(path: &str) -> bool {
+    let ext = Path::new(path)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "ico" | "bmp" | "gif" | "webp" | "tif" | "tiff")
+}
+
+fn raster_to_png(path: &str, size: u32) -> Option<Vec<u8>> {
+    let bytes = fs::read(path).ok()?;
+    if bytes.len() > 12_000_000 {
+        return None;
+    }
+    let image = image::load_from_memory(&bytes).ok()?;
+    let side = size.max(16);
+    let image = image.resize(side, side, image::imageops::FilterType::Lanczos3);
+    let mut png = Vec::new();
+    image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some(png)
+}
+
+/// 把用户手动指定的图标统一转成 PNG，保存到程序数据目录（custom-icons）。
+/// 原文件之后被移动或删除也不影响显示。支持常见位图（png/jpg/ico/bmp/gif/webp/tiff）
+/// 以及从 exe/dll/lnk 等文件中提取图标；返回副本的绝对路径。
+pub fn import_custom_icon(paths: &Paths, src: &str) -> Result<String, String> {
+    const MAX_SIDE: u32 = 256;
+    let src_path = Path::new(src);
+    if !src_path.is_file() {
+        return Err(format!("找不到图标文件：{src}"));
+    }
+    let dir = paths.custom_icons();
+    if src_path.starts_with(&dir) {
+        return Ok(src.to_string());
+    }
+    let ext = src_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let png = if is_raster_icon(src) {
+        let bytes = fs::read(src).map_err(|e| format!("无法读取图标文件：{e}"))?;
+        if bytes.len() > 20_000_000 {
+            return Err("图标文件过大（超过 20 MB）".into());
+        }
+        let mut image = image::load_from_memory(&bytes)
+            .map_err(|_| "无法识别该图片格式，或文件已损坏".to_string())?;
+        if image.width() > MAX_SIDE || image.height() > MAX_SIDE {
+            image = image.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Lanczos3);
+        }
+        let mut out = Vec::new();
+        image
+            .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+            .map_err(|e| format!("无法转换图标：{e}"))?;
+        out
+    } else if matches!(ext.as_str(), "exe" | "dll" | "lnk" | "icl" | "cpl" | "scr") {
+        extract_path_icon(src, 0, MAX_SIDE).ok_or_else(|| "无法从该文件中提取图标".to_string())?
+    } else {
+        return Err("不支持的图标格式，请选择 png / jpg / ico / bmp / gif / webp / tiff，或 exe / dll / lnk".into());
+    };
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    hasher.write(&png);
+    let dest = dir.join(format!("{:016x}.png", hasher.finish()));
+    if !dest.exists() {
+        fs::create_dir_all(&dir).map_err(|e| format!("无法创建目录：{e}"))?;
+        fs::write(&dest, &png).map_err(|e| format!("无法保存图标：{e}"))?;
+    }
+    Ok(dest.to_string_lossy().to_string())
+}
+
+/// 删除不再被任何项目引用的图标副本
+pub fn purge_custom_icons(paths: &Paths, data: &crate::model::AppData) {
+    let mut used = std::collections::HashSet::new();
+    for page in &data.pages {
+        for cat in &page.categories {
+            for item in &cat.items {
+                if let Some(icon) = item.custom_icon.as_deref() {
+                    used.insert(PathBuf::from(icon));
+                }
+            }
+        }
+    }
+    let Ok(rd) = fs::read_dir(paths.custom_icons()) else { return };
+    for entry in rd.flatten() {
+        let path = entry.path();
+        if !used.contains(&path) {
+            let _ = fs::remove_file(path);
+        }
+    }
 }
 
 fn fallback_png_for(source: &IconSource, size: u32) -> Option<Vec<u8>> {

@@ -46,6 +46,7 @@ impl Paths {
             self.root.clone(),
             self.local.clone(),
             self.icons(),
+            self.custom_icons(),
             self.logs(),
             self.skins(),
             self.backups(),
@@ -63,6 +64,10 @@ impl Paths {
     }
     pub fn window_file(&self) -> PathBuf {
         self.root.join("window.json")
+    }
+    /// 用户手动指定的图标副本（属于用户数据，不会被缓存清理）
+    pub fn custom_icons(&self) -> PathBuf {
+        self.root.join("custom-icons")
     }
     pub fn icons(&self) -> PathBuf {
         self.local.join("icons")

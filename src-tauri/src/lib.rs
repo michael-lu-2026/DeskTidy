@@ -1,5 +1,6 @@
 mod backdrop;
 mod commands;
+mod explorer_menu;
 mod filedrop;
 mod hotkeys;
 mod i18n_tray;
@@ -28,7 +29,13 @@ use crate::state::DeskState;
 pub fn run() {
     let context = tauri::generate_context!();
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            let added = explorer_menu::paths_from_args(&args);
+            if !added.is_empty() {
+                // 右键菜单「添加到」：交给 explorer_menu 合并后统一呼出面板
+                explorer_menu::enqueue(app, added);
+                return;
+            }
             let app = app.clone();
             let panel = app.clone();
             let _ = app.run_on_main_thread(move || {
@@ -98,8 +105,41 @@ pub fn run() {
                     let _ = store::save_settings(&paths, settings);
                 }
             }
+            // 旧版本里指向外部文件的自定义图标：迁移为程序目录下的副本
+            {
+                let hotkey = state
+                    .settings
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .map(|s| s.invoke.toggle_panel_hotkey.clone())
+                    .unwrap_or_default();
+                if let Some(data) = state.data.lock().unwrap().as_mut() {
+                    let mut changed = false;
+                    for page in data.pages.iter_mut() {
+                        for cat in page.categories.iter_mut() {
+                            for item in cat.items.iter_mut() {
+                                let Some(icon) = item.custom_icon.clone().filter(|s| !s.trim().is_empty()) else {
+                                    continue;
+                                };
+                                if std::path::Path::new(&icon).starts_with(paths.custom_icons()) {
+                                    continue;
+                                }
+                                if let Ok(copy) = shell::import_custom_icon(&paths, &icon) {
+                                    item.custom_icon = Some(copy);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                    if changed {
+                        let _ = store::save_data(&paths, data, &hotkey);
+                    }
+                }
+            }
             if let Some(data) = state.data.lock().unwrap().clone() {
                 shell::purge_unused_icons(&paths, &data);
+                shell::purge_custom_icons(&paths, &data);
             }
             app.manage(state);
             commands::refresh_all_icons(app.handle());
@@ -124,6 +164,10 @@ pub fn run() {
                 let _ = platform::start_hook(app.handle());
             }
             let _ = sync_autostart(app.handle(), settings.general.autostart);
+            explorer_menu::sync(app.handle());
+            // 由右键菜单「添加到」首次拉起程序时，参数里带着路径
+            let launch_args: Vec<String> = std::env::args().collect();
+            explorer_menu::enqueue(app.handle(), explorer_menu::paths_from_args(&launch_args));
             let _ = hotkeys::sync(app.handle());
             watch::sync(app.handle());
             winctl::apply_material_all(app.handle());
@@ -144,6 +188,7 @@ pub fn run() {
             commands::category_place,
             commands::category_reorder,
             commands::category_set_collapsed,
+            explorer_menu::explorer_add_take,
             commands::item_add_paths,
             commands::item_add_url,
             commands::item_add_apps,

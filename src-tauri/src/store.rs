@@ -1046,16 +1046,43 @@ pub fn update_item(data: &mut AppData, id: &str, patch: ItemPatch) -> Result<(),
         item.run_as_admin = admin;
     }
     if let Some(target) = patch.target {
-        item.target = Some(target);
+        let trimmed = target.trim().to_string();
+        item.target = if trimmed.is_empty() { None } else { Some(trimmed) };
     }
     if let Some(source) = patch.source_path {
-        item.source_path = Some(source);
+        let trimmed = source.trim().to_string();
+        item.source_path = if trimmed.is_empty() { None } else { Some(trimmed) };
     }
     if let Some(args) = patch.args {
-        item.args = args;
+        item.args = args.trim().to_string();
     }
     if let Some(dir) = patch.working_dir {
-        item.working_dir = dir;
+        item.working_dir = dir.trim().to_string();
+    }
+    if let Some(url) = patch.url {
+        let trimmed = url.trim().to_string();
+        item.url = if trimmed.is_empty() { None } else { Some(trimmed) };
+        if item.custom_icon.as_ref().map(|s| s.trim().is_empty()).unwrap_or(true) {
+            item.icon_key = None;
+        }
+    }
+    if let Some(aumid) = patch.aumid {
+        let trimmed = aumid.trim().to_string();
+        item.aumid = if trimmed.is_empty() { None } else { Some(trimmed) };
+    }
+    if patch.clear_custom_icon {
+        item.custom_icon = None;
+        item.icon_key = None;
+    } else if let Some(icon) = patch.custom_icon {
+        let trimmed = icon.trim().to_string();
+        if trimmed.is_empty() {
+            item.custom_icon = None;
+            item.icon_key = None;
+        } else if !Path::new(&trimmed).is_file() {
+            return Err(format!("找不到图标文件：{trimmed}"));
+        } else {
+            item.custom_icon = Some(trimmed);
+        }
     }
     if let Some(icon) = patch.icon_key {
         item.icon_key = Some(icon);
@@ -1073,6 +1100,10 @@ pub struct ItemPatch {
     pub source_path: Option<String>,
     pub args: Option<String>,
     pub working_dir: Option<String>,
+    pub url: Option<String>,
+    pub aumid: Option<String>,
+    pub custom_icon: Option<String>,
+    pub clear_custom_icon: bool,
     pub icon_key: Option<String>,
 }
 
@@ -1120,6 +1151,7 @@ pub fn new_item(kind: &str, name: &str) -> Item {
         aumid: None,
         action_id: None,
         icon_key: None,
+        custom_icon: None,
         hotkey: None,
         run_as_admin: false,
         launch_count: 0,

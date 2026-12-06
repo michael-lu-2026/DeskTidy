@@ -13,6 +13,7 @@ const phase = ref<"idle" | "turn" | "leap">("idle");
 const flipX = ref(false);
 const leapAngle = ref(0);
 const appearing = ref(false);
+const dropOver = ref(false);
 const menuOpen = ref(false);
 const floaterOn = ref(true);
 const panelVisible = ref(false);
@@ -31,6 +32,10 @@ onMounted(async () => {
     window.setTimeout(() => {
       if (phase.value === "turn") phase.value = "leap";
     }, 260);
+  });
+  // 把文件拖到猫身上：猫放大并发光，松手后走「添加到」流程
+  await listen<{ over: boolean }>("floater:drag", (event) => {
+    dropOver.value = !!event.payload.over;
   });
   await listen("floater:appear", () => {
     phase.value = "idle";
@@ -165,7 +170,7 @@ function press(event: PointerEvent) {
 </script>
 
 <template>
-  <div class="floater-root" :class="{ 'menu-open': menuOpen }" @contextmenu.prevent>
+  <div class="floater-root" :class="{ 'menu-open': menuOpen, 'drop-over': dropOver }" @contextmenu.prevent>
     <button
       v-show="!menuOpen"
       class="cat-floater"

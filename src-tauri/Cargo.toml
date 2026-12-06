@@ -25,7 +25,7 @@ log = { version = "0.4", features = ["std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 ulid = "1"
 notify = "6.1"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "ico"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "ico", "bmp", "gif", "webp", "tiff"] }
 zip = "2.2"
 arboard = "3"
 ureq = "2"

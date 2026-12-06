@@ -392,11 +392,12 @@ function catCardPos(cat: Category, index: number) {
 }
 
 function catCanvasHeight(cats: Category[]) {
-  let maxY = 260;
   const m = gridMetrics.value;
   const stepY = m.h + m.gapY;
+  // 只有松散图标时按内容高度（去掉末行多余的行距），不再强制撑出滚动条
+  let maxY = cats.some((c) => !c.hidden) ? 260 : 0;
   if (looseCat.value) {
-    maxY = Math.max(maxY, layoutCategory(looseCat.value).minH + 40);
+    maxY = Math.max(maxY, layoutCategory(looseCat.value).minH - m.gapY);
   }
   if (dragTile.value && (dragTile.value.catId === "__loose__" || dragTile.value.catId === looseCat.value?.id)) {
     maxY = Math.max(maxY, (dragTile.value.row + 1) * stepY + 40);
@@ -549,6 +550,7 @@ onMounted(async () => {
       pinned.value = event.payload.locked;
     }),
     listen("settings:changed", () => scheduleProbe(120)),
+    listen("explorer:add", () => void takeExplorerAdd()),
     listen("panel:shown", () => {
       scheduleProbe(160);
       void syncFolderPageIfNeeded();
@@ -559,6 +561,7 @@ onMounted(async () => {
     for (const off of offs) off();
     return;
   }
+  void takeExplorerAdd();
   unlisteners.push(...offs);
   (window as unknown as { __desktidyPanelOff?: UnlistenFn[] }).__desktidyPanelOff = [...offs];
   window.addEventListener("keydown", onKey);
@@ -845,7 +848,12 @@ async function commitEdit() {
 
 function openMenu(event: MouseEvent, items: MenuItemModel[]) {
   event.preventDefault();
-  ui.menu = { x: Math.min(event.clientX, window.innerWidth - 200), y: Math.min(event.clientY, window.innerHeight - 240), items };
+  const height = items.reduce((sum, item) => sum + (item.separator ? 9 : 30), 12);
+  ui.menu = {
+    x: Math.min(event.clientX, Math.max(8, window.innerWidth - 220)),
+    y: Math.min(event.clientY, Math.max(8, window.innerHeight - height)),
+    items,
+  };
 }
 function tabsMenu(event: MouseEvent) {
   openMenu(event, [
@@ -895,6 +903,7 @@ function itemMenu(event: MouseEvent, item: Item) {
     { id: "reveal", label: t("打开文件所在位置"), disabled: !hasPath || item.type === "url" },
     { id: "copy", label: t("复制路径"), disabled: !hasPath && !item.url },
     { id: "rename-item", label: t("重命名") },
+    { id: "props", label: t("编辑属性…") },
     { id: "move", label: t("移动到分类") },
     { id: "hotkey", label: t("设置快捷键…") },
     { id: "sep", label: "", separator: true },
@@ -1027,6 +1036,10 @@ async function runMenu(id: string) {
     const found = data.itemOf(ui.selectedId);
     if (found) startEdit({ kind: "item", id: found.item.id, name: found.item.name });
   }
+  if (id === "props" && ui.selectedId) {
+    const found = data.itemOf(ui.selectedId);
+    if (found) openProps(found.item);
+  }
   if (id === "hotkey" && ui.selectedId) {
     const found = data.itemOf(ui.selectedId);
     if (found) openDialog({ type: "hotkey", itemId: found.item.id, name: found.item.name, hotkey: found.item.hotkey ?? "" });
@@ -1079,6 +1092,51 @@ const moveTargets = computed(() => {
   }
   return rows;
 });
+// 资源管理器右键「添加到 Tidy」：取走待添加的路径，弹出选择分类的对话框
+async function takeExplorerAdd() {
+  let paths: string[] = [];
+  try {
+    paths = await api.explorerAddTake();
+  } catch {
+    return;
+  }
+  if (!paths.length) return;
+  const existing = ui.dialog?.type === "explorer-add" ? (ui.dialog.paths as string[]) : [];
+  const merged = [...existing];
+  for (const path of paths) if (!merged.includes(path)) merged.push(path);
+  if (existing.length) ui.dialog = { ...ui.dialog, paths: merged };
+  else openDialog({ type: "explorer-add", paths: merged });
+}
+
+function baseName(path: string) {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
+}
+
+const explorerAddSummary = computed(() => {
+  const paths = Array.isArray(ui.dialog?.paths) ? (ui.dialog!.paths as string[]) : [];
+  const names = paths.slice(0, 3).map(baseName).join(", ");
+  return paths.length > 3 ? t("{names} 等 {count} 项", { names, count: paths.length }) : names;
+});
+
+const explorerAddTargets = computed(() => {
+  const rows: { id: string; pageName: string; label: string }[] = [];
+  const pages = [...data.pages].sort((a, b) => Number(b.id === ui.currentPageId) - Number(a.id === ui.currentPageId));
+  for (const p of pages) {
+    for (const c of p.categories) {
+      rows.push({ id: c.id, pageName: p.name, label: c.hidden ? t("无分类（面板）") : c.name });
+    }
+  }
+  return rows;
+});
+
+async function explorerAddTo(categoryId: string) {
+  const paths = Array.isArray(ui.dialog?.paths) ? [...(ui.dialog!.paths as string[])] : [];
+  closeDialog();
+  if (!paths.length) return;
+  await addPaths(paths, categoryId);
+}
+
 async function moveItemTo(categoryId: string) {
   const dialog = ui.dialog;
   const ids = Array.isArray(dialog?.itemIds)
@@ -1324,6 +1382,21 @@ const FOLDER_ICON = svgIcon(
   '<path d="M8 12h12l4 4h16v22H8z" fill="#ffc107"/><path d="M8 16h32v22H8z" fill="#ffd54f"/>',
 );
 
+const propIconSrc = computed(() => {
+  const dialog = ui.dialog;
+  if (!dialog || dialog.type !== "props") return "";
+  const iconPath = String(dialog.iconPath ?? "").trim();
+  if (dialog.clearIcon || !iconPath) {
+    const item = data.itemOf(String(dialog.itemId ?? ""))?.item;
+    if (!item || item.customIcon) return "";
+    return iconOf(item);
+  }
+  if (/\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(iconPath)) return assetUrl(iconPath);
+  const item = data.itemOf(String(dialog.itemId ?? ""))?.item;
+  if (item && iconPath === (item.customIcon ?? "")) return iconOf(item);
+  return "";
+});
+
 function iconOf(item: Item) {
   if (settingsStore.iconPaths[item.id]) return assetUrl(settingsStore.iconPaths[item.id]);
   if (item.type === "system_action" && item.actionId && ACTION_ICONS[item.actionId]) {
@@ -1531,6 +1604,111 @@ async function confirmDeleteCategory() {
   applyData(await api.deleteCategory(String(dialog.categoryId), String(dialog.strategy), dialog.strategy === "move" ? String(dialog.target) : undefined));
   closeDialog();
 }
+function openProps(item: Item) {
+  const path =
+    item.type === "url" ? (item.url ?? "") : item.type === "store_app" ? (item.aumid ?? "") : (item.target ?? "");
+  openDialog({
+    type: "props",
+    itemId: item.id,
+    kind: item.type,
+    name: item.name,
+    path,
+    sourcePath: item.sourcePath ?? "",
+    args: item.args ?? "",
+    workingDir: item.workingDir ?? "",
+    runAsAdmin: item.runAsAdmin,
+    iconPath: item.customIcon ?? "",
+    clearIcon: false,
+  });
+}
+
+function propKind() {
+  return String(ui.dialog?.kind ?? "");
+}
+
+function propPathLabel() {
+  const kind = propKind();
+  if (kind === "url") return t("网址");
+  if (kind === "store_app") return t("应用标识");
+  if (kind === "folder" || kind === "folder_mirror") return t("文件夹路径");
+  return t("目标路径");
+}
+
+function onPropIconInput() {
+  if (!ui.dialog) return;
+  ui.dialog.clearIcon = !String(ui.dialog.iconPath ?? "").trim();
+}
+
+function resetPropIcon() {
+  if (!ui.dialog) return;
+  ui.dialog.iconPath = "";
+  ui.dialog.clearIcon = true;
+}
+
+async function browseProp(field: "path" | "sourcePath" | "workingDir" | "iconPath") {
+  const dialog = ui.dialog;
+  if (!dialog) return;
+  const kind = String(dialog.kind ?? "");
+  const directory = field === "workingDir" || (field === "path" && (kind === "folder" || kind === "folder_mirror"));
+  const filters =
+    field === "iconPath"
+      ? [{ name: "图标", extensions: ["png", "jpg", "jpeg", "ico", "bmp", "gif", "webp", "tif", "tiff", "exe", "dll", "lnk"] }]
+      : undefined;
+  const picked = await api.withNativeDialog(() => open({ directory, multiple: false, filters }));
+  if (typeof picked !== "string" || !ui.dialog) return;
+  ui.dialog[field] = picked;
+  if (field === "iconPath") ui.dialog.clearIcon = false;
+}
+
+async function saveProperties() {
+  const dialog = ui.dialog;
+  if (!dialog || dialog.type !== "props") return;
+  const id = String(dialog.itemId ?? "");
+  const found = data.itemOf(id);
+  if (!found) return;
+  const item = found.item;
+  const kind = item.type;
+  const name = String(dialog.name ?? "").trim();
+  if (!name) {
+    ui.toast(t("请输入名称"));
+    return;
+  }
+  const payload: Parameters<typeof api.updateItem>[0] = { id, name };
+  if (kind === "url") {
+    payload.url = String(dialog.path ?? "").trim();
+  } else if (kind === "store_app") {
+    payload.aumid = String(dialog.path ?? "").trim();
+  } else if (kind !== "system_action") {
+    payload.target = String(dialog.path ?? "").trim();
+    if (kind === "folder" || kind === "folder_mirror") payload.sourcePath = payload.target;
+    if (kind === "app" || kind === "shortcut" || kind === "file") {
+      payload.sourcePath = String(dialog.sourcePath ?? "").trim();
+      payload.args = String(dialog.args ?? "");
+      payload.workingDir = String(dialog.workingDir ?? "").trim();
+      payload.runAsAdmin = !!dialog.runAsAdmin;
+    }
+  }
+  const iconPath = String(dialog.iconPath ?? "").trim();
+  const prevIcon = item.customIcon ?? "";
+  if (dialog.clearIcon || iconPath !== prevIcon) {
+    if (!iconPath) payload.clearCustomIcon = true;
+    else payload.customIcon = iconPath;
+  }
+  try {
+    applyData(await api.updateItem(payload));
+    if (
+      (payload.clearCustomIcon && (kind === "system_action" || kind === "url"))
+      || (kind === "url" && payload.url && payload.url !== (item.url ?? "") && !payload.customIcon)
+    ) {
+      settingsStore.clearIcon(id);
+    }
+    broken.value = { ...broken.value, [id]: false };
+    closeDialog();
+  } catch (error) {
+    ui.toast(String(error));
+  }
+}
+
 async function relocate() {
   const dialog = ui.dialog;
   if (!dialog) return;
@@ -2001,7 +2179,7 @@ function captureHotkey(event: KeyboardEvent) {
     </div>
     <div v-if="ui.toasts.length" class="toast">{{ ui.toasts[0].text }}</div>
     <div v-if="ui.dialog && ui.dialog.type && ui.dialog.type !== 'page-menu'" class="dialog-mask" @click.self="closeDialog">
-      <div class="dialog" role="dialog">
+      <div class="dialog" :class="{ props: ui.dialog.type === 'props' }" role="dialog">
         <template v-if="ui.dialog.type === 'url'">
           <h3>{{ t("添加网址") }}</h3>
           <label class="field">{{ t("名称") }}<input v-model="ui.dialog.name" :placeholder="t('可留空，使用主机名')" /></label>
@@ -2043,6 +2221,20 @@ function captureHotkey(event: KeyboardEvent) {
           <p v-if="!moveTargets.length" class="none">{{ t("本页没有其他分类，可以先新建分类。") }}</p>
           <div class="actions"><button class="ghost" @click="closeDialog">{{ t("取消") }}</button></div>
         </template>
+        <template v-else-if="ui.dialog.type === 'explorer-add'">
+          <h3>{{ t("添加到分类") }}</h3>
+          <p class="explorer-add-files">
+            {{ explorerAddSummary }}
+          </p>
+          <div class="move-list">
+            <button v-for="target in explorerAddTargets" :key="target.id" class="move-row" @click="explorerAddTo(target.id)">
+              <span class="move-page">{{ target.pageName }}</span>
+              <span>{{ target.label }}</span>
+            </button>
+          </div>
+          <p v-if="!explorerAddTargets.length" class="none">{{ t("先添加一个启动板，再把快捷方式拖进来") }}</p>
+          <div class="actions"><button class="ghost" @click="closeDialog">{{ t("取消") }}</button></div>
+        </template>
         <template v-else-if="ui.dialog.type === 'new-category'">
           <h3>{{ t("新建分类") }}</h3>
           <label class="field">
@@ -2063,6 +2255,53 @@ function captureHotkey(event: KeyboardEvent) {
           <h3>{{ t("请确认") }}</h3>
           <p>{{ ui.dialog.message }}</p>
           <div class="actions"><button class="ghost" @click="closeDialog">{{ t("取消") }}</button><button class="danger-btn" @click="doLaunch(data.itemOf(String(ui.dialog.itemId))!.item, false, true).then(closeDialog)">{{ t("确定") }}</button></div>
+        </template>
+        <template v-else-if="ui.dialog.type === 'props'">
+          <h3>{{ t("编辑属性") }}</h3>
+          <p>{{ t("只改面板里的这项记录，不会修改磁盘上的文件。") }}</p>
+          <div class="prop-body">
+            <div class="prop-icon">
+              <img v-if="propIconSrc" :src="propIconSrc" alt="" />
+              <span v-else class="prop-ph"></span>
+              <label class="field">
+                <span>{{ t("图标") }}</span>
+                <span class="field-row">
+                  <input v-model="ui.dialog.iconPath" spellcheck="false" :placeholder="t('留空则按目标自动提取图标')" @input="onPropIconInput" />
+                  <button type="button" class="ghost" @click="browseProp('iconPath')">{{ t("浏览…") }}</button>
+                  <button type="button" class="ghost" @click="resetPropIcon">{{ t("恢复默认") }}</button>
+                </span>
+              </label>
+            </div>
+            <label class="field">{{ t("名称") }}<input v-model="ui.dialog.name" /></label>
+            <label v-if="propKind() !== 'system_action'" class="field">
+              <span>{{ propPathLabel() }}</span>
+              <span class="field-row">
+                <input v-model="ui.dialog.path" spellcheck="false" />
+                <button v-if="propKind() !== 'url' && propKind() !== 'store_app'" type="button" class="ghost" @click="browseProp('path')">{{ t("浏览…") }}</button>
+              </span>
+            </label>
+            <label v-if="propKind() === 'app' || propKind() === 'shortcut' || propKind() === 'file'" class="field">
+              <span>{{ propKind() === 'shortcut' ? t('快捷方式文件') : t('来源路径') }}</span>
+              <span class="field-row">
+                <input v-model="ui.dialog.sourcePath" spellcheck="false" />
+                <button type="button" class="ghost" @click="browseProp('sourcePath')">{{ t("浏览…") }}</button>
+              </span>
+            </label>
+            <label v-if="propKind() === 'app' || propKind() === 'shortcut' || propKind() === 'file'" class="field">
+              {{ t("启动参数") }}<input v-model="ui.dialog.args" spellcheck="false" />
+            </label>
+            <label v-if="propKind() === 'app' || propKind() === 'shortcut' || propKind() === 'file'" class="field">
+              <span>{{ t("工作目录") }}</span>
+              <span class="field-row">
+                <input v-model="ui.dialog.workingDir" spellcheck="false" />
+                <button type="button" class="ghost" @click="browseProp('workingDir')">{{ t("浏览…") }}</button>
+              </span>
+            </label>
+            <label v-if="propKind() === 'app' || propKind() === 'shortcut' || propKind() === 'file'" class="choice">
+              <input type="checkbox" v-model="ui.dialog.runAsAdmin" />{{ t("以管理员身份运行") }}
+            </label>
+          </div>
+          <div class="actions"><button class="ghost" @click="closeDialog">{{ t("取消") }}</button><button class="primary" @click="saveProperties">{{ t("保存") }}</button></div>
         </template>
         <template v-else-if="ui.dialog.type === 'hotkey'">
           <h3>{{ t("设置快捷键") }}</h3>

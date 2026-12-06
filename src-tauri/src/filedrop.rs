@@ -44,18 +44,33 @@ pub fn attach(app: &AppHandle) {
     });
 }
 
+/// 小黑猫悬浮球也接收拖放：把 exe / 文档 / 快捷方式拖到猫身上，
+/// 等同于资源管理器右键「添加到 Tidy」（呼出面板并选择分类）。
+pub fn attach_floater(app: &AppHandle) {
+    for delay in [0u64, 300, 1200] {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            if delay > 0 {
+                std::thread::sleep(Duration::from_millis(delay));
+            }
+            let target = app.clone();
+            let _ = app.run_on_main_thread(move || install_for(&target, "floater", true));
+        });
+    }
+}
+
 fn install(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("panel") else { return };
+    install_for(app, "panel", false);
+}
+
+fn install_for(app: &AppHandle, label: &str, floater: bool) {
+    let Some(window) = app.get_webview_window(label) else { return };
     let Ok(foreign) = window.hwnd() else { return };
     let root = HWND(foreign.0);
-    let mut count = 0;
     for_each_window(root, &mut |hwnd| {
         allow_lower_privilege_drop(hwnd);
-        if register(app.clone(), hwnd) {
-            count += 1;
-        }
+        let _ = register(app.clone(), hwnd, floater);
     });
-    log::info!("面板拖放目标已挂上，窗口数 {count}");
 }
 
 fn allow_lower_privilege_drop(hwnd: HWND) {
@@ -64,10 +79,10 @@ fn allow_lower_privilege_drop(hwnd: HWND) {
     }
 }
 
-fn register(app: AppHandle, hwnd: HWND) -> bool {
+fn register(app: AppHandle, hwnd: HWND, floater: bool) -> bool {
     unsafe {
         let _ = RevokeDragDrop(hwnd);
-        let target: IDropTarget = PanelDrop { app }.into();
+        let target: IDropTarget = PanelDrop { app, floater }.into();
         RegisterDragDrop(hwnd, &target).is_ok()
     }
 }
@@ -155,6 +170,8 @@ fn emit_at(app: &AppHandle, event: &str, screen: &POINTL, paths: Option<Vec<Stri
 #[implement(IDropTarget)]
 struct PanelDrop {
     app: AppHandle,
+    /// true：挂在悬浮球上，拖入的文件走「添加到」流程；false：挂在主面板上
+    floater: bool,
 }
 
 impl IDropTarget_Impl for PanelDrop_Impl {
@@ -168,7 +185,11 @@ impl IDropTarget_Impl for PanelDrop_Impl {
         if !pdweffect.is_null() {
             unsafe { *pdweffect = DROPEFFECT_COPY };
         }
-        emit_at(&self.app, "drop:hover", pt, None);
+        if self.floater {
+            let _ = self.app.emit("floater:drag", json!({ "over": true }));
+        } else {
+            emit_at(&self.app, "drop:hover", pt, None);
+        }
         Ok(())
     }
 
@@ -181,12 +202,18 @@ impl IDropTarget_Impl for PanelDrop_Impl {
         if !pdweffect.is_null() {
             unsafe { *pdweffect = DROPEFFECT_COPY };
         }
-        emit_at(&self.app, "drop:hover", pt, None);
+        if !self.floater {
+            emit_at(&self.app, "drop:hover", pt, None);
+        }
         Ok(())
     }
 
     fn DragLeave(&self) -> windows::core::Result<()> {
-        let _ = self.app.emit("drop:leave", json!({}));
+        if self.floater {
+            let _ = self.app.emit("floater:drag", json!({ "over": false }));
+        } else {
+            let _ = self.app.emit("drop:leave", json!({}));
+        }
         Ok(())
     }
 
@@ -201,13 +228,22 @@ impl IDropTarget_Impl for PanelDrop_Impl {
             unsafe { *pdweffect = DROPEFFECT_COPY };
         }
         let paths = pdataobj.as_ref().map(read_paths).unwrap_or_default();
+        if self.floater {
+            let _ = self.app.emit("floater:drag", json!({ "over": false }));
+            if paths.is_empty() {
+                log::warn!("拖到悬浮球的内容没有文件路径");
+                return Ok(());
+            }
+            let paths = paths.into_iter().map(|path| path.to_string_lossy().to_string()).collect();
+            crate::explorer_menu::enqueue(&self.app, paths);
+            return Ok(());
+        }
         if paths.is_empty() {
             log::warn!("拖放没有拿到文件路径");
             let _ = self.app.emit("drop:leave", json!({}));
             let _ = self.app.emit("toast", json!({ "message": "没有拿到这个快捷方式的路径" }));
             return Ok(());
         }
-        log::info!("拖入 {} 个文件", paths.len());
         let paths = paths.into_iter().map(|path| path.to_string_lossy().to_string()).collect();
         emit_at(&self.app, "drop:files", pt, Some(paths));
         Ok(())

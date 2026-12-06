@@ -258,6 +258,7 @@ fn apply_runtime(app: &AppHandle) {
         winctl::close_floater(app);
     }
     let _ = set_autostart_flag(app, settings.general.autostart);
+    crate::explorer_menu::sync(app);
     winctl::apply_material_all(app);
     let _ = hotkeys::sync(app);
     watch::sync(app);
@@ -389,26 +390,7 @@ pub fn item_add_url(app: AppHandle, url: String, name: Option<String>, category_
         Ok(())
     })?;
     if failed.is_empty() {
-        let app2 = app.clone();
-        let favicon_url = url.clone();
-        std::thread::spawn(move || {
-            if let Some(bytes) = shell::favicon_png(&favicon_url) {
-                let state = app2.state::<DeskState>();
-                if let Some(key) = shell::store_favicon(&state.paths, &bytes) {
-                    let hotkey = state.settings_or_default().invoke.toggle_panel_hotkey.clone();
-                    let _gate = state.gate.lock().unwrap();
-                    if let Some(data) = state.data.lock().unwrap().as_mut() {
-                        if let Some(found) = store::find_item_mut(data, &id) {
-                            found.icon_key = Some(key.clone());
-                        }
-                        let _ = store::save_data(&state.paths, data, &hotkey);
-                    }
-                    if let Some(path) = shell::icon_path(&state.paths, &key) {
-                        let _ = app2.emit("icon:ready", json!({ "itemId": id, "path": path }));
-                    }
-                }
-            }
-        });
+        queue_favicon(app.clone(), id, url.clone());
     }
     let added = if failed.is_empty() { vec![stored] } else { Vec::new() };
     Ok(AddPayload { added, failed, data })
@@ -601,6 +583,10 @@ pub fn item_update(
     source_path: Option<String>,
     args: Option<String>,
     working_dir: Option<String>,
+    url: Option<String>,
+    aumid: Option<String>,
+    custom_icon: Option<String>,
+    clear_custom_icon: Option<bool>,
 ) -> Result<AppData, String> {
     let normalized = if clear_hotkey.unwrap_or(false) {
         Some(None)
@@ -615,6 +601,23 @@ pub fn item_update(
             return Err(err);
         }
     }
+    let url = match url {
+        Some(raw) => Some(normalize_url(&raw)?),
+        None => None,
+    };
+    // 手动指定的图标：转成 PNG 存进程序数据目录，之后不再依赖原文件
+    let custom_icon = match custom_icon {
+        Some(raw) if !raw.trim().is_empty() => {
+            let state = app.state::<DeskState>();
+            Some(shell::import_custom_icon(&state.paths, raw.trim())?)
+        }
+        other => other,
+    };
+    let refresh = target.is_some()
+        || source_path.is_some()
+        || url.is_some()
+        || custom_icon.is_some()
+        || clear_custom_icon.unwrap_or(false);
     let data = commit(&app, |data| {
         store::update_item(
             data,
@@ -627,12 +630,58 @@ pub fn item_update(
                 source_path,
                 args,
                 working_dir,
+                url,
+                aumid,
+                custom_icon,
+                clear_custom_icon: clear_custom_icon.unwrap_or(false),
                 icon_key: None,
             },
         )
     })?;
     let _ = hotkeys::sync(&app);
+    if refresh {
+        let updated = data
+            .pages
+            .iter()
+            .flat_map(|page| page.categories.iter())
+            .flat_map(|cat| cat.items.iter())
+            .find(|item| item.id == id);
+        let refresh_favicon = updated.is_some_and(|item| {
+            item.kind == "url" && item.custom_icon.as_ref().map(|s| s.trim().is_empty()).unwrap_or(true)
+        });
+        if refresh_favicon {
+            if let Some(favicon_url) = updated.and_then(|item| item.url.clone()) {
+                queue_favicon(app.clone(), id.clone(), favicon_url);
+            }
+        } else {
+            queue_icons(&app, vec![id]);
+        }
+    }
     Ok(data)
+}
+
+fn queue_favicon(app: AppHandle, id: String, url: String) {
+    std::thread::spawn(move || {
+        if let Some(bytes) = shell::favicon_png(&url) {
+            let state = app.state::<DeskState>();
+            if let Some(key) = shell::store_favicon(&state.paths, &bytes) {
+                let hotkey = state.settings_or_default().invoke.toggle_panel_hotkey.clone();
+                let _gate = state.gate.lock().unwrap();
+                if let Some(data) = state.data.lock().unwrap().as_mut() {
+                    if let Some(found) = store::find_item_mut(data, &id) {
+                        if found.custom_icon.as_ref().map(|s| !s.trim().is_empty()).unwrap_or(false) {
+                            return;
+                        }
+                        found.icon_key = Some(key.clone());
+                        let _ = store::save_data(&state.paths, data, &hotkey);
+                    }
+                }
+                if let Some(path) = shell::icon_path(&state.paths, &key) {
+                    let _ = app.emit("icon:ready", json!({ "itemId": id, "path": path }));
+                }
+            }
+        }
+    });
 }
 
 fn ensure_hotkey_free(app: &AppHandle, key: &str, except: Option<&str>) -> Result<(), String> {
@@ -1130,6 +1179,10 @@ pub fn hotkey_set(app: AppHandle, action: Option<String>, item_id: Option<String
         None,
         accelerator,
         Some(clear),
+        None,
+        None,
+        None,
+        None,
         None,
         None,
         None,

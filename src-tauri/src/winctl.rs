@@ -111,6 +111,7 @@ pub fn ensure_floater(app: &AppHandle) -> Result<(), String> {
         .build()
         .map_err(|e| e.to_string())?;
     place_floater(app, None, None);
+    crate::filedrop::attach_floater(app);
     Ok(())
 }
 

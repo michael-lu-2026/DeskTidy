@@ -172,6 +172,9 @@ pub struct Item {
     pub action_id: Option<String>,
     #[serde(default)]
     pub icon_key: Option<String>,
+    /// 用户指定的图标文件。有值时优先用它，不再从目标路径提取。
+    #[serde(default)]
+    pub custom_icon: Option<String>,
     #[serde(default)]
     pub hotkey: Option<String>,
     #[serde(default)]
@@ -222,6 +225,9 @@ pub struct GeneralSettings {
     pub program_name: String,
     #[serde(default)]
     pub autostart: bool,
+    /// 资源管理器右键菜单「添加到 Tidy」
+    #[serde(default)]
+    pub explorer_menu: bool,
     #[serde(default = "default_language")]
     pub language: String,
     #[serde(default = "default_launch_on")]
@@ -431,6 +437,7 @@ impl Default for GeneralSettings {
         Self {
             program_name: default_program_name(),
             autostart: false,
+            explorer_menu: false,
             language: default_language(),
             launch_on: default_launch_on(),
             hide_panel_after_launch: true,
@@ -609,6 +616,7 @@ impl AppData {
                 aumid: None,
                 action_id: Some((*action_id).into()),
                 icon_key: None,
+                custom_icon: None,
                 hotkey: None,
                 run_as_admin: false,
                 launch_count: 0,

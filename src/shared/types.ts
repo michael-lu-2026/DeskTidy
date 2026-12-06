@@ -20,6 +20,8 @@ export interface Item {
   aumid: string | null;
   actionId: string | null;
   iconKey: string | null;
+  /** 用户指定的图标文件；空则按目标自动提取 */
+  customIcon: string | null;
   hotkey: string | null;
   runAsAdmin: boolean;
   launchCount: number;
@@ -81,6 +83,7 @@ export interface Settings {
   general: {
     programName: string;
     autostart: boolean;
+    explorerMenu: boolean;
     language: string;
     launchOn: "singleClick" | "doubleClick";
     hidePanelAfterLaunch: boolean;

@@ -13,6 +13,14 @@ import type { Category, Page, Settings } from "@/shared/types";
 
 useSkin();
 const { t } = useI18n();
+const REPO_URL = "https://github.com/michael-lu-2026/DeskTidy";
+// 文案里的 {star} 位置渲染成可点击的链接（各语言语序不同，所以用占位符切分）
+const starLine = computed(() =>
+  t("如果 DeskTidy 用着顺手，您不妨点个 {star}，让更多需要它的人找到。对一个独立维护的项目来说，这是最大的动力。", { star: "\u0001" }).split("\u0001"),
+);
+function openRepo() {
+  void api.openHttp(REPO_URL).catch((error) => ui.toast(String(error)));
+}
 const dataStore = useDataStore();
 const store = useSettingsStore();
 const ui = useUiStore();
@@ -295,8 +303,9 @@ function resetEngines() {
         <div class="control">
           <div class="copy"><strong>{{ t("程序名称") }}</strong><span class="hint">{{ t("显示在主面板左上角，默认 Tidy。") }}</span></div>
           <input
-            class="panel-row-input"
-            :value="settings.general.programName"
+            class="program-name-input"
+            type="text"
+            :value="settings.general.programName ?? 'Tidy'"
             maxlength="32"
             placeholder="Tidy"
             @change="change(s => { s.general.programName = ($event.target as HTMLInputElement).value.trim() || 'Tidy' })"
@@ -307,7 +316,11 @@ function resetEngines() {
           <button class="switch" :class="{ on: settings.general.autostart }" @click="toggleAutostart(!settings.general.autostart)"><i></i></button>
         </div>
         <div class="control">
-          <div class="copy"><strong>{{ t("悬浮窗") }}</strong><span class="hint">{{ t("打开后桌面出现小黑猫入口，点击可呼出面板。") }}</span></div>
+          <div class="copy"><strong>{{ t("右键快速添加") }}</strong><span class="hint">{{ t("在 exe、文档或快捷方式上点右键，选择“添加到 {name}”，再选分类即可加入面板。", { name: settings.general.programName?.trim() || 'Tidy' }) }}</span></div>
+          <button class="switch" :class="{ on: settings.general.explorerMenu }" @click="change(s => { s.general.explorerMenu = !s.general.explorerMenu })"><i></i></button>
+        </div>
+        <div class="control">
+          <div class="copy"><strong>{{ t("悬浮窗") }}</strong><span class="hint">{{ t("打开后桌面出现小黑猫入口，点击可呼出面板；把 exe、文档或快捷方式拖到猫身上，可快速添加。") }}</span></div>
           <div class="row">
             <button class="switch" :class="{ on: settings.invoke.floater.enabled }" @click="change(s => { s.invoke.floater.enabled = !s.invoke.floater.enabled })"><i></i></button>
             <button class="ghost" :disabled="!settings.invoke.floater.enabled" @click="api.resetFloater().then(() => ui.toast(t('已重置悬浮入口位置')))">{{ t("重置位置") }}</button>
@@ -518,9 +531,9 @@ function resetEngines() {
       <section v-else class="about-pane">
         <h2>{{ t("关于") }}</h2>
         <p>DeskTidy {{ version }}</p>
-        <p class="hint">{{ t("Windows 桌面收纳与快速启动工具。") }}</p>
+        <p class="hint">{{ t("一款 Windows 桌面收纳与快速启动工具。极简风，看着简单，用着也简单，不把简单的事情复杂化。") }}</p>
         <p class="hint">{{ t("本应用均按照个人习惯订制，如需订制修改，联系 michaellu2026@hotmail.com。") }}</p>
-        <p class="hint">{{ t("如果 DeskTidy 帮您省下了收拾桌面的时间，诚挚邀请您请我喝杯咖啡支持一下。") }}</p>
+        <p class="hint">{{ starLine[0] }}<a class="star-link" href="#" @click.prevent="openRepo">Star ⭐</a>{{ starLine[1] }}</p>
         <div class="about-cat" aria-hidden="true">
           <svg class="about-cat-svg" viewBox="0 0 100 100" width="120" height="120">
             <path

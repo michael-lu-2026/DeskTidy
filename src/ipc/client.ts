@@ -56,6 +56,10 @@ export const api = {
     sourcePath?: string;
     args?: string;
     workingDir?: string;
+    url?: string;
+    aumid?: string;
+    customIcon?: string;
+    clearCustomIcon?: boolean;
   }) => invoke<AppData>("item_update", payload),
   removeItems: (ids: string[]) => invoke<AppData>("item_remove", { ids }),
   placeItem: (id: string, categoryId: string, col: number, row: number, fromCol?: number, fromRow?: number, swapId?: string) =>
@@ -86,6 +90,7 @@ export const api = {
   setHotkey: (payload: { action?: string; itemId?: string; accelerator?: string | null }) =>
     invoke<void>("hotkey_set", payload),
   setAutostart: (enabled: boolean) => invoke<void>("autostart_set", { enabled }),
+  explorerAddTake: () => invoke<string[]>("explorer_add_take"),
   setDesktopIcons: (hidden: boolean) => invoke<string>("desktop_icons_set", { hidden }),
   restoreDesktopIcons: () => invoke<string>("desktop_icons_restore"),
   exportData: (path: string) => invoke<void>("data_export", { path }),

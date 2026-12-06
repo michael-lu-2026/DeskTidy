@@ -42,6 +42,12 @@ export const useSettingsStore = defineStore("settings", () => {
   function setIcon(itemId: string, path: string) {
     iconPaths.value = { ...iconPaths.value, [itemId]: path };
   }
+  function clearIcon(itemId: string) {
+    if (!(itemId in iconPaths.value)) return;
+    const next = { ...iconPaths.value };
+    delete next[itemId];
+    iconPaths.value = next;
+  }
   async function save(next: Settings) {
     settings.value = await api.saveSettings(next);
   }
@@ -52,7 +58,7 @@ export const useSettingsStore = defineStore("settings", () => {
     await save(next);
   }
   const iconPx = computed(() => (settings.value ? resolveIconPx(settings.value.appearance) : 48));
-  return { settings, system, warnings, locked, iconPaths, setIcon, save, patch, iconPx };
+  return { settings, system, warnings, locked, iconPaths, setIcon, clearIcon, save, patch, iconPx };
 });
 
 export const useUiStore = defineStore("ui", () => {
