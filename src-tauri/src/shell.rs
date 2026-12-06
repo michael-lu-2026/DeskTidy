@@ -193,21 +193,36 @@ fn shell_open(verb: &str, file: &str, args: &str, dir: &str, admin: bool) -> Lau
 }
 
 pub fn reveal(item: &Item) -> Result<(), String> {
-    let path = item
-        .source_path
-        .clone()
-        .filter(|s| !s.is_empty())
-        .or(item.target.clone())
+    // 优先定位文件本体（快捷方式指向的 exe / 文档）；目标不存在时才退回到快捷方式文件本身
+    let target = item.target.clone().filter(|s| !s.is_empty() && !path_missing(s));
+    let path = target
+        .or(item.source_path.clone().filter(|s| !s.is_empty()))
         .ok_or("这个项目没有可定位的路径")?;
     if path.contains(['\n', '\r']) {
         return Err("路径无效".into());
     }
-    let arg = format!("/select,\"{}\"", path.replace('"', ""));
+    // 路径不存在时 explorer 会回退打开“文档”，这里直接报错
+    if path_missing(&path) {
+        return Err("找不到这个路径".into());
+    }
+    spawn_explorer_select(&path)
+}
+
+/// 用 raw_arg 原样传给 explorer：普通 arg() 会把引号转义成 \"，explorer 就无法识别 /select。
+#[cfg(windows)]
+fn spawn_explorer_select(path: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let raw = format!("/select,\"{}\"", path.replace('"', ""));
     Command::new("explorer.exe")
-        .arg(arg)
+        .raw_arg(raw)
         .spawn()
         .map_err(|e| format!("无法打开资源管理器：{e}"))?;
     Ok(())
+}
+
+#[cfg(not(windows))]
+fn spawn_explorer_select(_path: &str) -> Result<(), String> {
+    Err("仅支持 Windows".into())
 }
 
 pub fn open_folder(path: &Path) -> Result<(), String> {
