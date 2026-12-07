@@ -85,6 +85,10 @@ Build the installer:
 npm run pack
 ```
 
+## License
+
+Released under the [MIT License](LICENSE).
+
 ---
 
 If DeskTidy works well for you, please consider giving it a [Star ⭐](https://github.com/michael-lu-2026/DeskTidy) so more people who need it can find it. For an independently maintained project, that is the best motivation.

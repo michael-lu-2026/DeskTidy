@@ -1,6 +1,7 @@
 [package]
 name = "desktidy"
 version = "1.0.0"
+license = "MIT"
 description = "Windows 桌面收纳与快速启动工具"
 authors = ["DeskTidy"]
 edition = "2021"

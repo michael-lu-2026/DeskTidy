@@ -85,6 +85,10 @@ npm run tauri dev
 npm run pack
 ```
 
+## 许可证
+
+基于 [MIT 许可证](LICENSE) 发布。
+
 ---
 
 如果 DeskTidy 用着顺手，您不妨点个 [Star ⭐](https://github.com/michael-lu-2026/DeskTidy)，让更多需要它的人找到。对一个独立维护的项目来说，这是最大的动力。
