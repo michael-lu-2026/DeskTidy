@@ -36,7 +36,7 @@ const {
 watch(glassBackdropDark, () => refreshTexture());
 const mirrorRows = ref<{ name: string; relativePath: string; isDir: boolean }[]>([]);
 const appQuery = ref("");
-const appHits = ref<{ name: string; kind: string; sourcePath: string | null; target: string | null; args: string; workingDir: string; aumid: string | null }[]>([]);
+const appHits = ref<{ name: string; kind: string; sourcePath: string | null; target: string | null; args: string; workingDir: string; aumid: string | null; iconHint?: string | null }[]>([]);
 const appPicked = ref<string[]>([]);
 const appError = ref("");
 const broken = ref<Record<string, boolean>>({});

@@ -175,6 +175,10 @@ pub struct Item {
     /// 用户指定的图标文件。有值时优先用它，不再从目标路径提取。
     #[serde(default)]
     pub custom_icon: Option<String>,
+    /// 快捷方式（.lnk）自带的图标位置，格式“路径,序号”（序号取不到时回退到第一个图标）。
+    /// 添加时就记下来，之后原 .lnk 被删掉也不影响取图标。
+    #[serde(default)]
+    pub icon_hint: Option<String>,
     #[serde(default)]
     pub hotkey: Option<String>,
     #[serde(default)]
@@ -617,6 +621,7 @@ impl AppData {
                 action_id: Some((*action_id).into()),
                 icon_key: None,
                 custom_icon: None,
+                icon_hint: None,
                 hotkey: None,
                 run_as_admin: false,
                 launch_count: 0,

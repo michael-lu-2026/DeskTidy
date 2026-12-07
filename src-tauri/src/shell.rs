@@ -19,6 +19,9 @@ pub struct AppEntry {
     pub args: String,
     pub working_dir: String,
     pub aumid: Option<String>,
+    /// 快捷方式自带的图标位置（“路径,序号”）。
+    #[serde(default)]
+    pub icon_hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -41,6 +44,8 @@ struct LnkInfo {
     target: Option<String>,
     args: String,
     working_dir: String,
+    /// .lnk 里记录的图标位置，格式“路径,序号”（已展开 %SystemRoot% 之类的环境变量）。
+    icon: Option<String>,
 }
 
 pub fn classify_path(path: &Path) -> Result<Item, String> {
@@ -62,12 +67,14 @@ pub fn classify_path(path: &Path) -> Result<Item, String> {
             target: None,
             args: String::new(),
             working_dir: String::new(),
+            icon: None,
         });
         let mut item = store::new_item("shortcut", &stem);
         item.source_path = Some(full);
         item.target = info.target.filter(|s| !s.is_empty());
         item.args = info.args;
         item.working_dir = info.working_dir;
+        item.icon_hint = info.icon;
         return Ok(item);
     }
     if ext == "url" {
@@ -101,12 +108,12 @@ fn display_name(path: &Path, fallback: &str) -> String {
 pub fn item_missing(item: &Item) -> bool {
     match item.kind.as_str() {
         "url" | "store_app" | "system_action" => false,
-        "shortcut" => item
-            .source_path
-            .as_deref()
-            .map(path_missing)
-            .unwrap_or(true)
-            || item.target.as_deref().map(path_missing).unwrap_or(false),
+        // 快捷方式：能找到它指向的程序就行。原来的 .lnk（比如桌面上的）被删掉不影响启动，
+        // 只有没有记录目标时才退回去看 .lnk 本身。
+        "shortcut" => match item.target.as_deref().filter(|s| !s.is_empty()) {
+            Some(target) => path_missing(target),
+            None => item.source_path.as_deref().map(path_missing).unwrap_or(true),
+        },
         _ => item
             .target
             .as_deref()
@@ -403,6 +410,7 @@ fn collect_lnks(dir: &Path, out: &mut Vec<AppEntry>) {
                         args: info.args,
                         working_dir: info.working_dir,
                         aumid: None,
+                        icon_hint: info.icon,
                     });
                 }
             }
@@ -446,6 +454,7 @@ fn packaged_apps() -> Result<Vec<AppEntry>, String> {
                 args: String::new(),
                 working_dir: String::new(),
                 aumid: Some(app_id),
+                icon_hint: None,
             });
         }
         Ok(apps)
@@ -467,10 +476,14 @@ pub fn ensure_item_icon(paths: &Paths, item: &Item, size: u32) -> Option<String>
         .map(|d| d.as_secs())
         .unwrap_or(0);
     // 版本号：提取方式改过后让旧的（偏小、发糊的）缓存失效。
-    let key = hash_key(&[source.key.as_str(), &mtime.to_string(), &size.to_string(), "render-v3"]);
+    let key = hash_key(&[source.key.as_str(), &mtime.to_string(), &size.to_string(), "render-v4"]);
     let dest = paths.icons().join(format!("{key}.png"));
     if !dest.exists() {
-        let bytes = render_icon(&source, size).or_else(|| fallback_png_for(&source, size))?;
+        // 依次尝试：快捷方式指定的图标 → 目标程序 / 快捷方式本身的第一个图标 → 系统按文件类型给的图标 → 通用占位图。
+        let bytes = render_strict(&source, size)
+            .or_else(|| icon_fallbacks(item).iter().find_map(|s| render_strict(s, size)))
+            .or_else(|| render_icon(&source, size))
+            .or_else(|| fallback_png_for(&source, size))?;
         let _ = fs::create_dir_all(paths.icons());
         if fs::write(&dest, bytes).is_err() {
             return None;
@@ -508,6 +521,20 @@ fn icon_source(item: &Item) -> Option<IconSource> {
         "url" => None,
         "system_action" => None,
         _ => {
+            // 快捷方式自己指定了图标（常见于 exe / dll 里有很多图标的情况）：按它指定的位置取。
+            let hinted = item
+                .icon_hint
+                .as_deref()
+                .map(split_icon_hint)
+                .filter(|(path, _)| !path.is_empty() && Path::new(path).is_file());
+            if let Some((path, index)) = hinted {
+                return Some(IconSource {
+                    key: format!("{path},{index}"),
+                    path: Some(path),
+                    aumid: None,
+                    index,
+                });
+            }
             let path = item
                 .target
                 .clone()
@@ -521,6 +548,40 @@ fn icon_source(item: &Item) -> Option<IconSource> {
             })
         }
     }
+}
+
+/// 主图标取不到时的备选：目标程序、快捷方式文件本身，都只取第一个图标。
+fn icon_fallbacks(item: &Item) -> Vec<IconSource> {
+    let mut list = Vec::new();
+    if matches!(item.kind.as_str(), "store_app" | "url" | "system_action") {
+        return list;
+    }
+    for path in [item.target.as_deref(), item.source_path.as_deref()].into_iter().flatten() {
+        if path.is_empty() || !Path::new(path).exists() {
+            continue;
+        }
+        list.push(IconSource {
+            key: path.to_string(),
+            path: Some(path.to_string()),
+            aumid: None,
+            index: 0,
+        });
+    }
+    list
+}
+
+/// 只认真正从文件里取到的图标（位图 / exe / dll 里的图标资源）。指定序号取不到时退回第一个图标。
+fn render_strict(source: &IconSource, size: u32) -> Option<Vec<u8>> {
+    if source.aumid.is_some() {
+        return render_icon(source, size);
+    }
+    let path = source.path.as_deref()?;
+    if is_raster_icon(path) {
+        if let Some(bytes) = raster_to_png(path, size) {
+            return Some(bytes);
+        }
+    }
+    extract_icon_strict(path, source.index, size)
 }
 
 fn render_icon(source: &IconSource, size: u32) -> Option<Vec<u8>> {
@@ -903,6 +964,49 @@ fn from_wide(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..end]).trim().to_string()
 }
 
+/// 展开 %SystemRoot% 这类环境变量（快捷方式里的图标路径经常这么写）。
+#[cfg(windows)]
+fn expand_env(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('%') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        match after.find('%') {
+            Some(end) => {
+                let name = &after[..end];
+                match std::env::var(name) {
+                    Ok(value) if !name.is_empty() => out.push_str(&value),
+                    _ => {
+                        out.push('%');
+                        out.push_str(name);
+                        out.push('%');
+                    }
+                }
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push('%');
+                rest = after;
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// 把“路径,序号”拆开；末尾不是数字时整段当路径，序号取 0（第一个图标）。
+fn split_icon_hint(hint: &str) -> (String, i32) {
+    let hint = hint.trim();
+    if let Some((path, index)) = hint.rsplit_once(',') {
+        if let Ok(index) = index.trim().parse::<i32>() {
+            return (path.trim().trim_matches('"').to_string(), index);
+        }
+    }
+    (hint.trim_matches('"').to_string(), 0)
+}
+
 #[cfg(windows)]
 fn ensure_com() {
     use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
@@ -928,11 +1032,16 @@ fn parse_lnk(path: &Path) -> Result<LnkInfo, String> {
         let _ = link.GetArguments(&mut args);
         let mut dir = [0u16; 1024];
         let _ = link.GetWorkingDirectory(&mut dir);
+        let mut icon_path = [0u16; 1024];
+        let mut icon_index = 0i32;
+        let _ = link.GetIconLocation(&mut icon_path, &mut icon_index);
+        let icon_path = expand_env(&from_wide(&icon_path));
         let target = from_wide(&target);
         Ok(LnkInfo {
             target: if target.is_empty() { None } else { Some(target) },
             args: from_wide(&args),
             working_dir: from_wide(&dir),
+            icon: if icon_path.is_empty() { None } else { Some(format!("{icon_path},{icon_index}")) },
         })
     }
 }
@@ -975,8 +1084,15 @@ fn shell_execute(_verb: &str, _file: &str, _args: &str, _dir: &str) -> Result<()
     Err("仅支持 Windows".into())
 }
 
+/// 从 exe / dll / ico 等文件的图标资源里取图标。指定序号取不到（序号越界、资源 ID 不对等）时，
+/// 退回取第一个图标，避免文件里图标一多就整个显示为空白。
 #[cfg(windows)]
-fn extract_path_icon(path: &str, index: i32, size: u32) -> Option<Vec<u8>> {
+fn extract_icon_strict(path: &str, index: i32, size: u32) -> Option<Vec<u8>> {
+    extract_icon_at(path, index, size).or_else(|| if index != 0 { extract_icon_at(path, 0, size) } else { None })
+}
+
+#[cfg(windows)]
+fn extract_icon_at(path: &str, index: i32, size: u32) -> Option<Vec<u8>> {
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::SHDefExtractIconW;
     use windows::Win32::UI::WindowsAndMessaging::HICON;
@@ -991,8 +1107,21 @@ fn extract_path_icon(path: &str, index: i32, size: u32) -> Option<Vec<u8>> {
             return hicon_to_png(icon, size);
         }
     }
+    None
+}
+
+#[cfg(windows)]
+fn extract_path_icon(path: &str, index: i32, size: u32) -> Option<Vec<u8>> {
+    if let Some(bytes) = extract_icon_strict(path, index, size) {
+        return Some(bytes);
+    }
     // 关联类型 / 文件夹：走系统文件图标（Word、PDF、目录等）
     extract_shell_file_icon(path, size)
+}
+
+#[cfg(not(windows))]
+fn extract_icon_strict(_path: &str, _index: i32, _size: u32) -> Option<Vec<u8>> {
+    None
 }
 
 #[cfg(windows)]
@@ -1081,14 +1210,31 @@ unsafe fn hicon_to_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON, siz
     let old = SelectObject(mem, hbmp.into());
     let _ = DrawIconEx(mem, 0, 0, icon, size as i32, size as i32, 0, None, DI_NORMAL);
     let len = (size * size * 4) as usize;
-    let src = std::slice::from_raw_parts(bits as *const u8, len);
+    let on_black = std::slice::from_raw_parts(bits as *const u8, len).to_vec();
+    // 老式图标没有 alpha 通道，画出来 alpha 全是 0，直接存会得到一张全透明的“空白图标”。
+    // 这种情况在白底上再画一次，用黑白两次的差值还原出透明部分。
+    let on_white = if on_black.chunks_exact(4).any(|p| p[3] != 0) {
+        None
+    } else {
+        std::ptr::write_bytes(bits as *mut u8, 0xFF, len);
+        let _ = DrawIconEx(mem, 0, 0, icon, size as i32, size as i32, 0, None, DI_NORMAL);
+        Some(std::slice::from_raw_parts(bits as *const u8, len).to_vec())
+    };
     let mut rgba = vec![0u8; len];
     let mut i = 0;
     while i + 3 < len {
-        rgba[i] = src[i + 2];
-        rgba[i + 1] = src[i + 1];
-        rgba[i + 2] = src[i];
-        rgba[i + 3] = src[i + 3];
+        rgba[i] = on_black[i + 2];
+        rgba[i + 1] = on_black[i + 1];
+        rgba[i + 2] = on_black[i];
+        rgba[i + 3] = match &on_white {
+            None => on_black[i + 3],
+            Some(white) => {
+                let diff = (white[i] as i32 - on_black[i] as i32).abs()
+                    + (white[i + 1] as i32 - on_black[i + 1] as i32).abs()
+                    + (white[i + 2] as i32 - on_black[i + 2] as i32).abs();
+                (255 - diff / 3).clamp(0, 255) as u8
+            }
+        };
         i += 4;
     }
     SelectObject(mem, old);
@@ -1100,4 +1246,67 @@ unsafe fn hicon_to_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON, siz
     let mut png = Vec::new();
     image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
     Some(png)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shortcut(source: Option<&str>, target: Option<&str>) -> Item {
+        let mut item = store::new_item("shortcut", "demo");
+        item.source_path = source.map(|s| s.to_string());
+        item.target = target.map(|s| s.to_string());
+        item
+    }
+
+    #[test]
+    fn shortcut_with_deleted_lnk_is_not_missing_when_target_exists() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().to_string();
+        let item = shortcut(Some(r"Z:\no-such-dir\gone.lnk"), Some(&exe));
+        assert!(!item_missing(&item));
+    }
+
+    #[test]
+    fn shortcut_is_missing_when_target_is_gone() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().to_string();
+        let item = shortcut(Some(&exe), Some(r"Z:\no-such-dir\gone.exe"));
+        assert!(item_missing(&item));
+    }
+
+    #[test]
+    fn shortcut_without_target_falls_back_to_lnk() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().to_string();
+        assert!(!item_missing(&shortcut(Some(&exe), None)));
+        assert!(item_missing(&shortcut(Some(r"Z:\no-such-dir\gone.lnk"), None)));
+    }
+
+    #[test]
+    fn icon_hint_splits_path_and_index() {
+        assert_eq!(split_icon_hint(r"C:\Windows\system32\Mycomput.dll,2"), (r"C:\Windows\system32\Mycomput.dll".to_string(), 2));
+        assert_eq!(split_icon_hint(r"C:\Windows\system32\wdc.dll,-108"), (r"C:\Windows\system32\wdc.dll".to_string(), -108));
+        assert_eq!(split_icon_hint(r"C:\a,b\app.exe"), (r"C:\a,b\app.exe".to_string(), 0));
+        assert_eq!(split_icon_hint(r#""C:\app.ico""#), (r"C:\app.ico".to_string(), 0));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn env_vars_are_expanded() {
+        std::env::set_var("DESKTIDY_TEST_ROOT", r"C:\Root");
+        assert_eq!(expand_env(r"%DESKTIDY_TEST_ROOT%\system32\x.dll"), r"C:\Root\system32\x.dll");
+        assert_eq!(expand_env(r"%NO_SUCH_VAR_XYZ%\x"), r"%NO_SUCH_VAR_XYZ%\x");
+        assert_eq!(expand_env("100%"), "100%");
+    }
+
+
+    #[test]
+    fn icon_hint_is_used_as_primary_icon_source() {
+        let dll = std::env::current_exe().unwrap().to_string_lossy().to_string();
+        let mut item = shortcut(Some(r"Z:\gone.lnk"), Some(r"Z:\gone.exe"));
+        item.icon_hint = Some(format!("{dll},3"));
+        let source = icon_source(&item).unwrap();
+        assert_eq!(source.path.as_deref(), Some(dll.as_str()));
+        assert_eq!(source.index, 3);
+        // 备选里不会混进不存在的路径
+        assert!(icon_fallbacks(&item).is_empty());
+    }
 }

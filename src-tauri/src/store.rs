@@ -776,6 +776,7 @@ pub fn sync_page_folder(data: &mut AppData, page_id: &str) -> Result<Vec<String>
             next.target = desired[idx].target.clone();
             next.args = desired[idx].args.clone();
             next.working_dir = desired[idx].working_dir.clone();
+            next.icon_hint = desired[idx].icon_hint.clone();
             next.url = desired[idx].url.clone();
             // 文件夹面板默认自动密铺，不保留旧格子坐标
             next.grid_col = None;
@@ -1047,11 +1048,20 @@ pub fn update_item(data: &mut AppData, id: &str, patch: ItemPatch) -> Result<(),
     }
     if let Some(target) = patch.target {
         let trimmed = target.trim().to_string();
-        item.target = if trimmed.is_empty() { None } else { Some(trimmed) };
+        let next = if trimmed.is_empty() { None } else { Some(trimmed) };
+        if next != item.target {
+            // 目标换了，原快捷方式记下的图标位置就不再适用
+            item.icon_hint = None;
+        }
+        item.target = next;
     }
     if let Some(source) = patch.source_path {
         let trimmed = source.trim().to_string();
-        item.source_path = if trimmed.is_empty() { None } else { Some(trimmed) };
+        let next = if trimmed.is_empty() { None } else { Some(trimmed) };
+        if next != item.source_path {
+            item.icon_hint = None;
+        }
+        item.source_path = next;
     }
     if let Some(args) = patch.args {
         item.args = args.trim().to_string();
@@ -1152,6 +1162,7 @@ pub fn new_item(kind: &str, name: &str) -> Item {
         action_id: None,
         icon_key: None,
         custom_icon: None,
+        icon_hint: None,
         hotkey: None,
         run_as_admin: false,
         launch_count: 0,

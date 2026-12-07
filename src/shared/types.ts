@@ -22,6 +22,8 @@ export interface Item {
   iconKey: string | null;
   /** 用户指定的图标文件；空则按目标自动提取 */
   customIcon: string | null;
+  /** 快捷方式自带的图标位置“路径,序号”，由后端使用 */
+  iconHint?: string | null;
   hotkey: string | null;
   runAsAdmin: boolean;
   launchCount: number;
@@ -193,6 +195,7 @@ export interface AppEntry {
   args: string;
   workingDir: string;
   aumid: string | null;
+  iconHint?: string | null;
 }
 
 export interface DirRow {

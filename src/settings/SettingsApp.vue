@@ -53,7 +53,7 @@ async function finishRenameCategory(cat: Category) {
   editingCatId.value = null;
   if (next && next !== cat.name) await renameCategory(cat.id, next);
 }
-const version = ref("1.0.0");
+const version = ref("1.0.1");
 const hotkeyError = ref("");
 const backups = ref<string[]>([]);
 const importMode = ref<"replace" | "merge">("replace");
@@ -79,7 +79,7 @@ onMounted(async () => {
     if (!event.payload || event.payload === "appearance") return;
     pane.value = event.payload;
   });
-  version.value = await getVersion().catch(() => "1.0.0");
+  version.value = await getVersion().catch(() => "1.0.1");
   backups.value = await api.backups().catch(() => []);
 });
 

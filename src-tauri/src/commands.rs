@@ -409,6 +409,7 @@ pub fn item_add_apps(app: AppHandle, apps: Vec<AppEntry>, category_id: String) -
             item.args = app_entry.args.clone();
             item.working_dir = app_entry.working_dir.clone();
             item.aumid = app_entry.aumid.clone();
+            item.icon_hint = app_entry.icon_hint.clone();
             match store::push_item(data, &category_id, item.clone(), false) {
                 Ok(()) => {
                     ids.push(item.id.clone());
