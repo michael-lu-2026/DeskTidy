@@ -67,6 +67,7 @@ function closeSearch() {
 /** 仅悬浮在眼睛上才展开搜索框（标题名不算） */
 function onEyesEnter() {
   clearSearchHideTimer();
+  hoverItemName.value = "";
   searchShown.value = true;
 }
 /**
@@ -106,12 +107,23 @@ watch(itemNameSingle, (on) => {
   if (!on) hoverItemName.value = "";
 });
 function onTileNameEnter(name: string) {
+  if (searchShown.value) return;
   if (itemNameSingle.value) hoverItemName.value = name;
 }
 function onTileNameLeave() {
   hoverItemName.value = "";
 }
 const page = computed(() => data.pages.find((item) => item.id === ui.currentPageId) ?? data.pages[0]);
+const pageTitle = computed(() => page.value?.name?.trim() || "");
+const programTitle = computed(() => settings.value?.general.programName?.trim() || "Tidy");
+/** 眼睛后方：分栏名；单行悬停时为「分栏 · 图标名」 */
+const brandAfterEyes = computed(() => {
+  const pageName = pageTitle.value;
+  if (hoverItemName.value) {
+    return pageName ? `${pageName} · ${hoverItemName.value}` : hoverItemName.value;
+  }
+  return pageName;
+});
 /** 文件夹同步面板，或开启了自动排列：图标密铺换行 */
 const folderBoard = computed(() => !!page.value?.folderSyncPath || !!page.value?.autoArrange);
 const boardItems = computed(() => visibleCategories.value.flatMap((category) => category.items));
@@ -1053,6 +1065,7 @@ async function syncFolderPageIfNeeded(pageId?: string) {
 watch(
   () => ui.currentPageId,
   (id) => {
+    hoverItemName.value = "";
     if (id) void syncFolderPageIfNeeded(id);
   },
 );
@@ -1502,6 +1515,7 @@ async function askDeleteCategory(id: string) {
 
 function openSearchBox() {
   clearSearchHideTimer();
+  hoverItemName.value = "";
   searchShown.value = true;
   nextTick(() => {
     const input = document.getElementById("search") as HTMLInputElement | null;
@@ -2275,11 +2289,7 @@ function captureHotkey(event: KeyboardEvent) {
     <header class="topbar" @pointerdown="dragWindow">
       <div class="brand-search" :class="{ open: searchOpen }">
         <div class="brand">
-          <span
-            class="brand-name"
-            :class="{ 'brand-hover-name': !!hoverItemName }"
-            :title="hoverItemName || undefined"
-          >{{ hoverItemName || settings?.general.programName?.trim() || "Tidy" }}</span>
+          <span class="brand-name brand-app">{{ programTitle }}</span>
           <svg
             class="cat-eyes"
             viewBox="0 0 44 16"
@@ -2301,6 +2311,12 @@ function captureHotkey(event: KeyboardEvent) {
               <circle class="eye-glint" cx="32.0" cy="6.6" r="0.85" />
             </g>
           </svg>
+          <span
+            v-if="!searchOpen && brandAfterEyes"
+            class="brand-name brand-page"
+            :class="{ 'brand-hover-name': !!hoverItemName }"
+            :title="brandAfterEyes"
+          >{{ brandAfterEyes }}</span>
         </div>
         <div
           class="search-drawer"
