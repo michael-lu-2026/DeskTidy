@@ -111,7 +111,8 @@ export const api = {
   setPanelLock: (locked: boolean) => invoke<void>("panel_lock_set", { locked }),
   /**
    * 打开系统文件/目录对话框期间挂起失焦隐藏，结束后按打开前的可见状态还原：
-   * 原先显示则保持显示并抢回焦点；原先隐藏则继续隐藏。
+   * 原先显示则只抢回焦点，不套已保存尺寸（皮肤坞加宽时选图不能把主窗口缩回去）；
+   * 原先隐藏则继续隐藏。
    */
   withNativeDialog: async <T>(run: () => Promise<T>): Promise<T> => {
     const { panelVisible } = await invoke<{ panelVisible: boolean }>("floater_menu_state");
@@ -121,7 +122,7 @@ export const api = {
     } finally {
       await invoke<void>("blur_set", { suspended: false });
       if (panelVisible) {
-        await invoke<void>("panel_show").catch(() => undefined);
+        await invoke<void>("panel_focus").catch(() => undefined);
       } else {
         await invoke<void>("panel_hide").catch(() => undefined);
       }

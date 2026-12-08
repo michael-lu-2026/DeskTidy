@@ -330,10 +330,14 @@ pub fn show_panel(app: &AppHandle, source: &str) -> Result<(), String> {
             .as_ref()
             .map(|edge| edge.owned.store(false, Ordering::SeqCst));
     }
-    // 每次显示都按已保存尺寸套一遍，避免皮肤坞/临时拉伸把窗体带偏
-    let saved = app.state::<DeskState>().window_or_default();
-    adopt_window_size(app, &saved);
-    place_panel(app, source);
+    // 皮肤坞等临时加宽时 geom_suspend 为真。文件对话框结束也会再调显示，
+    // 这时不能套回已保存尺寸，否则主窗口会在皮肤坞还开着时突然缩回去。
+    let suspended = app.state::<DeskState>().geom_suspend.load(Ordering::SeqCst);
+    if !suspended {
+        let saved = app.state::<DeskState>().window_or_default();
+        adopt_window_size(app, &saved);
+        place_panel(app, source);
+    }
     let _ = window.show();
     apply_panel_topmost(app);
     crate::filedrop::attach(app);
@@ -341,6 +345,14 @@ pub fn show_panel(app: &AppHandle, source: &str) -> Result<(), String> {
     let _ = app.emit("panel:shown", json!({ "source": source }));
     refresh_tray(app);
     Ok(())
+}
+
+/// 文件对话框结束后把焦点还给已经显示的面板，不改尺寸和位置。
+pub fn focus_panel(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let _ = window.show();
+    apply_panel_topmost(app);
+    let _ = window.set_focus();
 }
 
 pub fn hide_panel(app: &AppHandle) {

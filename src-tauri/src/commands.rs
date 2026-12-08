@@ -1193,6 +1193,11 @@ pub fn panel_show(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn panel_focus(app: AppHandle) {
+    winctl::focus_panel(&app);
+}
+
+#[tauri::command]
 pub fn panel_hide(app: AppHandle) {
     winctl::hide_panel(&app);
 }

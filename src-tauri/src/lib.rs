@@ -223,6 +223,7 @@ pub fn run() {
             commands::skin_export,
             commands::skin_delete,
             commands::panel_show,
+            commands::panel_focus,
             commands::panel_hide,
             commands::panel_toggle,
             commands::hotkey_set,

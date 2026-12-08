@@ -764,13 +764,15 @@ onMounted(async () => {
       if (sig === lastDropSig && now - lastDropTime < 600) return;
       lastDropSig = sig;
       lastDropTime = now;
+      // 先按当前画面算落点，再创建分类，避免空面板补分类后坐标原点变了
+      const dropAt = folderBoard.value ? null : looseDropCell(event.payload.x, event.payload.y);
       const categoryId = await resolveDropCategory(event.payload.x, event.payload.y);
       clearDrop();
       if (!categoryId) {
         ui.toast(t("先添加一个启动板，再把快捷方式拖进来"));
         return;
       }
-      await addPaths(event.payload.paths, categoryId);
+      await addPaths(event.payload.paths, categoryId, dropAt);
     }),
     listen<{ x: number; y: number }>("drop:hover", (event) => highlightDrop(event.payload.x, event.payload.y)),
     listen("drop:leave", () => clearDrop()),
@@ -928,16 +930,72 @@ function clearDrop() {
   document.querySelectorAll(".drop").forEach((el) => el.classList.remove("drop"));
 }
 
-async function addPaths(paths: string[], categoryId: string) {
+/** 把屏幕坐标换成松散图标格子。自动排列时不用。 */
+function looseDropCell(x: number, y: number) {
+  const m = gridMetrics.value;
+  const stepX = m.w + m.gapX;
+  const stepY = m.h + m.gapY;
+  const flowEl = document.querySelector(".cat-flow") as HTMLElement | null;
+  const boardEl = document.querySelector(".content.board") as HTMLElement | null;
+  const originEl = flowEl ?? boardEl;
+  if (!originEl) return { col: 0, row: 0 };
+  const rect = originEl.getBoundingClientRect();
+  // 还没有网格时，图标会落在内容区内边距之后，不能拿边框当原点
+  let originX = rect.left;
+  let originY = rect.top;
+  if (!flowEl && boardEl) {
+    const style = getComputedStyle(boardEl);
+    originX += Number.parseFloat(style.paddingLeft) || 0;
+    originY += Number.parseFloat(style.paddingTop) || 0;
+  }
+  let col = Math.max(0, Math.floor((x - originX) / stepX));
+  let row = Math.max(0, Math.floor((y - originY) / stepY));
+  const cats = currentCatRects();
+  if (cats.length && cats.some((c) => rectsOverlap(looseCellRect(col, row), c, CAT_GAP))) {
+    const occupied = new Set<string>();
+    const loose = looseCat.value;
+    if (loose) {
+      for (const pos of layoutCategory(loose).coords.values()) occupied.add(`${pos.col},${pos.row}`);
+    }
+    const clear = findLooseCellClearOfCats(col, row, occupied, cats);
+    col = clear.col;
+    row = clear.row;
+  }
+  return { col, row };
+}
+
+/** 非自动排列时，把新拖入的图标放到落点；多个则从落点向右排开 */
+async function placeDropped(items: Item[], categoryId: string, at: { col: number; row: number }) {
+  const cat = data.categoryOf(categoryId)?.category;
+  if (!cat?.hidden || folderBoard.value || !items.length) return;
+  const wrap = Math.max(flowCols(), at.col + 1);
+  let col = at.col;
+  let row = at.row;
+  for (const item of items) {
+    applyData(await api.placeItem(item.id, categoryId, col, row));
+    col += 1;
+    if (col >= wrap) {
+      col = 0;
+      row += 1;
+    }
+  }
+  scheduleResolveBoard();
+}
+
+async function addPaths(paths: string[], categoryId: string, at?: { col: number; row: number } | null) {
   try {
     const result = await api.addPaths(paths, categoryId, false);
     applyData(result.data);
+    let added = result.added;
     if (result.failed.length) {
       const dup = result.failed.filter((row) => row.reason.includes("已经"));
       if (dup.length && confirm(`${dup.map((row) => row.reason).join("\n")}\n${t("仍然添加？")}`)) {
-        applyData((await api.addPaths(dup.map((row) => row.path), categoryId, true)).data);
+        const again = await api.addPaths(dup.map((row) => row.path), categoryId, true);
+        applyData(again.data);
+        added = again.added;
       } else ui.toast(result.failed[0].reason);
     }
+    if (at && added.length) await placeDropped(added, categoryId, at);
   } catch (error) {
     ui.toast(String(error));
   }
