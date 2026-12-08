@@ -308,5 +308,14 @@
   "添加到分类": "Zur Kategorie hinzufügen",
   "{names} 等 {count} 项": "{names} … ({count} Elemente)",
   "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Tastenkombination drücken zum Aufnehmen, maximal Ctrl+Alt+Shift+Win+Taste.",
-  "当前：{hotkey}": "Aktuell: {hotkey}"
+  "当前：{hotkey}": "Aktuell: {hotkey}",
+  "液态着色": "Liquid-Tönung",
+  "叠一层半透明纯色，用来改液态玻璃的色调；选「无着色」恢复原样。": "Eine halbtransparente Farbe darüberlegen, um den Liquid-Glass-Ton zu ändern. „Keine Tönung“ setzt zurück.",
+  "无着色": "Keine Tönung",
+  "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Stärke anpassen, eine Farbe darüberlegen oder ein Bild hinter das Glas legen.",
+  "透明度": "Deckkraft",
+  "图标名称": "Symbolname",
+  "单行": "Eine Zeile",
+  "多行": "Mehrzeilig",
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Eine Zeile kürzt den Namen; beim Zeigen auf ein Symbol erscheint der volle Name in der Titelleiste. Mehrzeilig bleibt bei bis zu zwei Zeilen."
 }

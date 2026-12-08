@@ -14,7 +14,9 @@ import {
   ICON_PX_MAX,
   ICON_PX_MIN,
   isAdjusted,
+  LIQUID_TINT_SWATCHES,
   PRESETS,
+  bootstrapAppearanceForTexture,
   resolveIconGap,
   resolveIconPx,
   SWATCHES,
@@ -31,6 +33,57 @@ const skinName = ref(t("我的皮肤"));
 const tab = ref<"skin" | "accent" | "type">("skin");
 const settings = computed(() => store.settings);
 const glassMode = computed(() => isGlassTexture(settings.value?.appearance.texture));
+const liquidMode = computed(() => resolveTextureId(settings.value?.appearance.texture) === "liquid");
+const glassTint = computed(() => (settings.value?.appearance.glassTint ?? "").trim());
+const glassTintHex = computed(() => {
+  const raw = glassTint.value;
+  if (!raw || !/^#?[0-9a-fA-F]{6}$/.test(raw)) return "#E23B3B";
+  return raw.startsWith("#") ? raw : `#${raw}`;
+});
+const glassTintIsCustom = computed(() => {
+  const hex = glassTintHex.value.toLowerCase();
+  if (!glassTint.value) return false;
+  return !LIQUID_TINT_SWATCHES.some((item) => item.color.toLowerCase() === hex);
+});
+
+const bgColor = computed(() => (settings.value?.appearance.bgColor ?? "").trim());
+const bgColorHex = computed(() => {
+  const raw = bgColor.value;
+  if (!raw || !/^#?[0-9a-fA-F]{6}$/.test(raw)) return "#1E1E24";
+  return raw.startsWith("#") ? raw : `#${raw}`;
+});
+const bgColorIsCustom = computed(() => {
+  const hex = bgColorHex.value.toLowerCase();
+  if (!bgColor.value) return false;
+  return !BG_SWATCHES.some((item) => item.color.toLowerCase() === hex);
+});
+
+function setGlassTint(color: string | null) {
+  void change((draft) => {
+    draft.appearance.glassTint = color;
+  });
+}
+
+function onGlassTintHexChange(event: Event) {
+  const raw = (event.target as HTMLInputElement).value.trim();
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(raw);
+  if (!m) return;
+  setGlassTint(`#${m[1]}`);
+}
+
+function setBgColor(color: string | null) {
+  void change((draft) => {
+    draft.appearance.bgMode = "solid";
+    draft.appearance.bgColor = color;
+  });
+}
+
+function onBgColorHexChange(event: Event) {
+  const raw = (event.target as HTMLInputElement).value.trim();
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(raw);
+  if (!m) return;
+  setBgColor(`#${m[1]}`);
+}
 
 function presetPreviewBg(preset: Preset) {
   const raw = preset.overrides?.["--bg-panel"];
@@ -125,12 +178,14 @@ function setAccent(color: string) {
 }
 
 async function setTexture(id: "default" | "liquid" | "clear" | "frosted" | "video" | "lens") {
+  const next = resolveTextureId(id);
+  const prev = resolveTextureId(settings.value?.appearance.texture);
   await change((draft) => {
-    draft.appearance.texture = id;
-    if (id === "liquid" || id === "clear") {
-      draft.appearance.material = "none";
-    } else if (id === "frosted") {
-      draft.appearance.material = "acrylic";
+    // 切到新材质时整份初始化，避免透明度 / 系统材质 / 着色从上一种材质带过来
+    if (prev !== next) {
+      bootstrapAppearanceForTexture(draft.appearance, next);
+    } else {
+      draft.appearance.texture = next;
     }
   });
 }
@@ -260,11 +315,26 @@ async function deleteSkin(id: string) {
               :key="item.color"
               class="swatch"
               :title="t(item.name)"
-              :class="{ on: (settings.appearance.bgColor ?? '').toLowerCase() === item.color.toLowerCase() }"
+              :class="{ on: bgColor.toLowerCase() === item.color.toLowerCase() }"
               :style="{ background: item.color }"
-              @click="change(s => { s.appearance.bgMode = 'solid'; s.appearance.bgColor = item.color })"
+              @click="setBgColor(item.color)"
             ></button>
-            <button class="ghost" @click="change(s => { s.appearance.bgMode = 'solid'; s.appearance.bgColor = null })">{{ t("跟随预设") }}</button>
+          </div>
+          <div v-if="(settings.appearance.bgMode ?? 'solid') === 'solid'" class="tint-custom-row">
+            <label class="swatch-picker tint-custom-well" :class="{ on: bgColorIsCustom }" :title="t('自定义颜色')">
+              <input type="color" :value="bgColorHex" @input="setBgColor(($event.target as HTMLInputElement).value)" />
+            </label>
+            <span class="tint-custom-label">{{ t("自定义颜色") }}</span>
+            <input
+              class="tint-hex"
+              type="text"
+              maxlength="7"
+              spellcheck="false"
+              :value="bgColor ? bgColorHex : ''"
+              :placeholder="'#1E1E24'"
+              @change="onBgColorHexChange"
+            />
+            <button class="ghost" @click="setBgColor(null)">{{ t("跟随预设") }}</button>
           </div>
           <div v-else class="row">
             <button class="primary" @click="pickBgImage">{{ t("选择图片") }}</button>
@@ -279,12 +349,43 @@ async function deleteSkin(id: string) {
       </template>
 
     <div v-else class="block">
-      <h2>{{ t("玻璃浓淡") }}</h2>
-      <p class="hint">{{ t("当前为纯玻璃质感，预设与纯色已停用；可调浓淡，也可垫一张图片背景。") }}</p>
+      <h2>{{ t("透明度") }}</h2>
+      <p class="hint">{{ liquidMode ? t("可调浓淡，叠一层纯色改色调，也可垫一张图片背景。") : t("当前为纯玻璃质感，预设与纯色已停用；可调浓淡，也可垫一张图片背景。") }}</p>
       <div class="control">
-        <span>{{ t("玻璃浓淡") }} {{ Math.round(settings.appearance.opacity * 100) }}%</span>
+        <span>{{ t("透明度") }} {{ Math.round(settings.appearance.opacity * 100) }}%</span>
         <input class="slider" type="range" min="0.2" max="1" step="0.02" :value="settings.appearance.opacity" @input="change(s => { s.appearance.opacity = Number(($event.target as HTMLInputElement).value) })" />
       </div>
+      <template v-if="liquidMode">
+        <h2 style="margin-top: 16px">{{ t("液态着色") }}</h2>
+        <p class="hint">{{ t("先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。") }}</p>
+        <div class="swatches">
+          <button
+            v-for="item in LIQUID_TINT_SWATCHES"
+            :key="item.color"
+            class="swatch"
+            :title="t(item.name)"
+            :class="{ on: glassTint.toLowerCase() === item.color.toLowerCase() }"
+            :style="{ background: item.color }"
+            @click="setGlassTint(item.color)"
+          ></button>
+        </div>
+        <div class="tint-custom-row">
+          <label class="swatch-picker tint-custom-well" :class="{ on: glassTintIsCustom }" :title="t('自定义颜色')">
+            <input type="color" :value="glassTintHex" @input="change(s => { s.appearance.glassTint = ($event.target as HTMLInputElement).value })" />
+          </label>
+          <span class="tint-custom-label">{{ t("自定义颜色") }}</span>
+          <input
+            class="tint-hex"
+            type="text"
+            maxlength="7"
+            spellcheck="false"
+            :value="glassTint ? glassTintHex : ''"
+            :placeholder="'#E23B3B'"
+            @change="onGlassTintHexChange"
+          />
+          <button class="ghost" @click="setGlassTint(null)">{{ t("无着色") }}</button>
+        </div>
+      </template>
       <div class="row" style="margin-top: 14px">
         <button class="primary" @click="change(s => { s.appearance.bgMode = 'image' }); pickBgImage()">{{ t("垫图片背景") }}</button>
         <button class="ghost" v-if="settings.appearance.bgImage" @click="clearBgImage">{{ t("清除图片") }}</button>
@@ -433,6 +534,20 @@ async function deleteSkin(id: string) {
           <strong>{{ t("显示项目名称") }}</strong>
           <button class="switch" :class="{ on: settings.appearance.showItemName }" @click="change(s => { s.appearance.showItemName = !s.appearance.showItemName })"><i></i></button>
         </div>
+        <div v-if="settings.appearance.showItemName" class="block" style="margin: 0 0 8px">
+          <h2>{{ t("图标名称") }}</h2>
+          <p class="hint">{{ t("单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。") }}</p>
+          <div class="segment">
+            <button
+              :class="{ on: (settings.appearance.itemNameLines ?? 'multi') === 'single' }"
+              @click="change(s => { s.appearance.itemNameLines = 'single' })"
+            >{{ t("单行") }}</button>
+            <button
+              :class="{ on: (settings.appearance.itemNameLines ?? 'multi') === 'multi' }"
+              @click="change(s => { s.appearance.itemNameLines = 'multi' })"
+            >{{ t("多行") }}</button>
+          </div>
+        </div>
         <div class="control">
           <div class="copy">
             <strong>{{ t("界面动画") }}</strong>
@@ -456,7 +571,7 @@ async function deleteSkin(id: string) {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--bg-panel);
+  background: var(--bg-chrome, var(--bg-panel));
 }
 .appearance-pane :deep(.block) {
   margin-bottom: 28px;
@@ -521,6 +636,38 @@ async function deleteSkin(id: string) {
   border: none;
   background: transparent;
   cursor: pointer;
+}
+.appearance-pane :deep(.tint-custom-row) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.appearance-pane :deep(.tint-custom-well) {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex: none;
+}
+.appearance-pane :deep(.tint-custom-well.on) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
+.appearance-pane :deep(.tint-custom-label) {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex: none;
+}
+.appearance-pane :deep(.tint-hex) {
+  width: 96px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  padding: 0 8px;
+  font-size: 12px;
+  font-family: ui-monospace, Consolas, monospace;
 }
 .appearance-pane :deep(.row) {
   margin-top: 14px;

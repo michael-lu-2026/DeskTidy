@@ -6,12 +6,12 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::{DeskState, HookRun};
 
 static HOOK_FLAG: AtomicIsize = AtomicIsize::new(0);
-static HOOK_TX: Mutex<Option<mpsc::Sender<()>>> = Mutex::new(None);
+static HOOK_TX: Mutex<Option<mpsc::Sender<(i32, i32)>>> = Mutex::new(None);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -365,14 +365,32 @@ fn hook_thread_id() -> Option<u32> {
 
 static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
 
-fn hook_thread(app: AppHandle, rx: mpsc::Receiver<()>, stop: Arc<AtomicBool>) {
+fn hook_thread(app: AppHandle, rx: mpsc::Receiver<(i32, i32)>, stop: Arc<AtomicBool>) {
     let (ready_tx, ready_rx) = mpsc::channel();
     let pump = std::thread::spawn(move || pump_hook(ready_tx));
     let _ = ready_rx.recv_timeout(Duration::from_secs(2));
     while !stop.load(Ordering::SeqCst) {
         match rx.recv_timeout(Duration::from_millis(200)) {
-            Ok(()) => {
-                let _ = crate::winctl::toggle_panel(&app, "middle");
+            Ok((cx, cy)) => {
+                let mode = app
+                    .state::<crate::state::DeskState>()
+                    .settings_or_default()
+                    .invoke
+                    .middle_click
+                    .mode;
+                match mode.as_str() {
+                    "panel" => {
+                        let _ = crate::winctl::toggle_panel(&app, "middle");
+                    }
+                    "parentFolder" => {
+                        // 带上中键按下时的屏幕坐标，前端优先命中光标下的图标
+                        let _ = app.emit(
+                            "middle:parent-folder",
+                            serde_json::json!({ "x": cx, "y": cy }),
+                        );
+                    }
+                    _ => {}
+                }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -430,12 +448,19 @@ unsafe extern "system" fn mouse_proc(
     wparam: windows::Win32::Foundation::WPARAM,
     lparam: windows::Win32::Foundation::LPARAM,
 ) -> windows::Win32::Foundation::LRESULT {
-    use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, WM_MBUTTONDOWN, WM_MBUTTONUP};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, MSLLHOOKSTRUCT, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    };
     if code >= 0 && (wparam.0 == WM_MBUTTONDOWN as usize || wparam.0 == WM_MBUTTONUP as usize) {
         if wparam.0 == WM_MBUTTONDOWN as usize {
+            let mut pt = (0i32, 0i32);
+            if lparam.0 != 0 {
+                let info = &*(lparam.0 as *const MSLLHOOKSTRUCT);
+                pt = (info.pt.x, info.pt.y);
+            }
             if let Ok(guard) = HOOK_TX.lock() {
                 if let Some(tx) = guard.as_ref() {
-                    let _ = tx.send(());
+                    let _ = tx.send(pt);
                 }
             }
         }
@@ -454,6 +479,23 @@ fn post_quit(tid: u32) -> Result<(), String> {
 #[cfg(not(windows))]
 fn post_quit(_tid: u32) -> Result<(), String> {
     Ok(())
+}
+
+/// 把系统光标移到屏幕物理像素坐标。
+pub fn cursor_move_to_screen(x: i32, y: i32) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::SetCursorPos;
+        unsafe {
+            SetCursorPos(x, y).map_err(|e| format!("无法移动光标：{e}"))?;
+        }
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (x, y);
+        Err("仅支持 Windows".into())
+    }
 }
 
 pub fn _join_note(handle: JoinHandle<()>) {

@@ -61,6 +61,8 @@ export const api = {
     customIcon?: string;
     clearCustomIcon?: boolean;
   }) => invoke<AppData>("item_update", payload),
+  /** 属性页预览：exe / dll / lnk 抽第一个图标，返回 PNG 路径 */
+  previewIcon: (path: string) => invoke<string>("icon_preview", { path }),
   removeItems: (ids: string[]) => invoke<AppData>("item_remove", { ids }),
   placeItem: (id: string, categoryId: string, col: number, row: number, fromCol?: number, fromRow?: number, swapId?: string) =>
     invoke<AppData>("item_place", { id, categoryId, col, row, fromCol, fromRow, swapId }),
@@ -75,7 +77,9 @@ export const api = {
     invoke<DirRow[]>("folder_mirror_list", { itemId, relativePath }),
   openMirror: (itemId: string, relativePath: string) =>
     invoke<void>("folder_mirror_open", { itemId, relativePath }),
-  openHttp: (url: string) => invoke<void>("open_http", { url }),
+  openHttp: (url: string, browser?: string | null) =>
+    invoke<void>("open_http", { url, browser: browser ?? null }),
+  listBrowsers: () => invoke<import("@/shared/types").BrowserInfo[]>("browsers_list"),
   scanApps: () => invoke<AppEntry[]>("app_library_scan"),
   settings: () => invoke<Settings>("settings_get"),
   saveSettings: (settings: Settings) => invoke<Settings>("settings_update", { settings }),
@@ -102,6 +106,8 @@ export const api = {
   openSettings: (tab?: string) => invoke<void>("open_settings", { tab: tab ?? null }),
   quitApp: () => invoke<void>("app_quit"),
   setBlur: (suspended: boolean) => invoke<void>("blur_set", { suspended }),
+  /** 皮肤坞等临时改窗体尺寸/位置时挂起，避免写进 window.json */
+  setGeomPersist: (suspended: boolean) => invoke<void>("geom_persist_set", { suspended }),
   setPanelLock: (locked: boolean) => invoke<void>("panel_lock_set", { locked }),
   /**
    * 打开系统文件/目录对话框期间挂起失焦隐藏，结束后按打开前的可见状态还原：
@@ -133,6 +139,8 @@ export const api = {
   system: () => invoke<SystemInfo>("system_info"),
   /** 采样面板周围桌面亮度，液态玻璃用来切字色 */
   panelBackdropLuma: () => invoke<{ dark: boolean; luma: number; samples: number }>("panel_backdrop_luma"),
+  /** 把系统光标移到屏幕物理像素坐标 */
+  moveCursorTo: (x: number, y: number) => invoke<void>("cursor_move_to", { x, y }),
 };
 
 export function assetUrl(path: string) {

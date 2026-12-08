@@ -308,5 +308,14 @@
   "添加到分类": "Tambahkan ke kategori",
   "{names} 等 {count} 项": "{names} … ({count} item)",
   "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Tekan kombinasi tombol untuk merekam, maksimal Ctrl+Alt+Shift+Win+tombol utama.",
-  "当前：{hotkey}": "Saat ini: {hotkey}"
+  "当前：{hotkey}": "Saat ini: {hotkey}",
+  "液态着色": "Warna liquid glass",
+  "叠一层半透明纯色，用来改液态玻璃的色调；选「无着色」恢复原样。": "Lapisi warna solid tembus untuk mengubah nada liquid glass. Pilih “Tanpa warna” untuk mengembalikan.",
+  "无着色": "Tanpa warna",
+  "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Atur kekuatan, lapisi warna solid, atau taruh gambar di belakang kaca.",
+  "透明度": "Opasitas",
+  "图标名称": "Nama ikon",
+  "单行": "Satu baris",
+  "多行": "Beberapa baris",
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Satu baris memotong nama; arahkan ke ikon untuk melihat nama lengkap di bilah judul. Beberapa baris tetap maksimal dua."
 }

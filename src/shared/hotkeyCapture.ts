@@ -118,3 +118,26 @@ export function captureHotkeyEvent(event: KeyboardEvent): HotkeyCaptureResult {
 
   return { ok: true, accelerator: parts.join("+") };
 }
+
+/** 判断按键事件是否命中已保存的加速键（如 Ctrl+F） */
+export function eventMatchesHotkey(event: KeyboardEvent, accelerator?: string | null): boolean {
+  const raw = (accelerator ?? "").trim();
+  if (!raw) return false;
+  const parts = raw.split("+").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return false;
+  const wantCtrl = parts.some((p) => /^Ctrl$/i.test(p));
+  const wantAlt = parts.some((p) => /^Alt$/i.test(p));
+  const wantShift = parts.some((p) => /^Shift$/i.test(p));
+  const wantWin = parts.some((p) => /^(Win|Meta|Super|Cmd)$/i.test(p));
+  const main = parts.find(
+    (p) => !/^(Ctrl|Alt|Shift|Win|Meta|Super|Cmd)$/i.test(p),
+  );
+  if (!main) return false;
+  if (!!event.ctrlKey !== wantCtrl) return false;
+  if (!!event.altKey !== wantAlt) return false;
+  if (!!event.shiftKey !== wantShift) return false;
+  if (!!event.metaKey !== wantWin) return false;
+  const fromCode = keyFromCode(event.code || "", event.key || "");
+  const key = (fromCode || event.key || "").toUpperCase();
+  return key === main.toUpperCase() || event.key.toUpperCase() === main.toUpperCase();
+}

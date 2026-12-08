@@ -18,6 +18,30 @@ export interface TextureContext {
   opacity: number;
   dark: boolean;
   animations: boolean;
+  /** 液态玻璃叠加纯色（#RRGGBB），叠在折射层上改色调 */
+  glassTint?: string | null;
+}
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function hexToRgba(hex: string, alpha: number): string | null {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return null;
+  const [r, g, b] = rgb;
+  return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+}
+
+/** 0–1，用来决定着色该不该加重（深色要更不透明才看得见） */
+function hexLuma(hex: string): number {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 0.5;
+  const [r, g, b] = rgb;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 }
 
 export interface TextureStyle {
@@ -83,9 +107,18 @@ export function buildDefaultTexture(_ctx: TextureContext): TextureStyle {
  */
 export function buildLiquidTexture(ctx: TextureContext): TextureStyle {
   const o = clamp(ctx.opacity, 0.2, 1);
-  // Figma: solid #F8F8F8 opacity 0.06；浓淡滑杆略调
-  const fillA = clamp(0.06 + (1 - o) * 0.04, 0.04, 0.12);
+  const tintHex = (ctx.glassTint ?? "").trim();
+  const hasTint = !!tintHex && !!hexToRgb(tintHex);
+  // 无着色：Figma 浅雾；有着色：先垫一层更明显的浅色雾，再叠色调，肉眼能看出变化
+  const fillA = hasTint
+    ? clamp(0.14 + (1 - o) * 0.1, 0.12, 0.26)
+    : clamp(0.06 + (1 - o) * 0.04, 0.04, 0.12);
   const liquidOpacity = clamp(0.5 + (1 - o) * 0.3, 0.45, 0.85);
+  // 深色色票 alpha 加高，浅色中等；再随浓淡滑杆略调
+  const luma = hasTint ? hexLuma(tintHex) : 0.5;
+  const tintBase = luma < 0.28 ? 0.42 : luma < 0.55 ? 0.34 : 0.28;
+  const tintA = clamp(tintBase + (1 - o) * 0.2, 0.26, 0.58);
+  const tint = hasTint ? hexToRgba(tintHex, tintA) : null;
   return {
     id: "liquid",
     label: "液态玻璃",
@@ -101,7 +134,7 @@ export function buildLiquidTexture(ctx: TextureContext): TextureStyle {
       "--glass-brightness": "1.08",
       "--glass-saturate": "160%",
       "--glass-fill": `rgba(248,248,248,${fillA.toFixed(3)})`,
-      "--glass-tint": "transparent",
+      "--glass-tint": tint ?? "transparent",
       "--glass-liquid-opacity": liquidOpacity.toFixed(3),
       // 直接搬 Figma Glass 的 INNER_SHADOW 栈（上下硬高光 + 左右暗角 + 大范围柔光）
       "--glass-inset-a": [

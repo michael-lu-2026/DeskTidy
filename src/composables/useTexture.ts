@@ -53,6 +53,7 @@ export function useTexture(target: Ref<HTMLElement | null>) {
   function clearGlass(el: HTMLElement) {
     for (const key of GLASS_KEYS) el.style.removeProperty(key);
     delete el.dataset.texture;
+    delete el.dataset.glassTint;
     procedural.value = null;
   }
 
@@ -87,6 +88,7 @@ export function useTexture(target: Ref<HTMLElement | null>) {
       opacity: appearance.opacity ?? 0.92,
       dark: themeDark,
       animations: (appearance.animations ?? true) && (system.value?.animations ?? true),
+      glassTint: appearance.glassTint,
     });
     style.value = next;
 
@@ -110,6 +112,11 @@ export function useTexture(target: Ref<HTMLElement | null>) {
       );
     }
     el.dataset.texture = next.id;
+    if (next.id === "liquid" && (appearance.glassTint ?? "").trim()) {
+      el.dataset.glassTint = "on";
+    } else {
+      delete el.dataset.glassTint;
+    }
     // 等 DOM 挂上新 filter 后再绑 backdrop-filter
     requestAnimationFrame(() => {
       const id = filterId.value;

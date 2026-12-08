@@ -279,7 +279,68 @@ fn parse_settings(text: &str) -> Result<SettingsFile, ParseFail> {
     if ver < SCHEMA_VERSION {
         settings.schema_version = SCHEMA_VERSION;
     }
+    let has_split = text.contains("mousePositionMode") || text.contains("hotkeyPositionMode");
+    migrate_panel_position(&mut settings, !has_split);
+    let legacy_middle = serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|v| v.pointer("/invoke/middleClick").cloned())
+        .map(|m| m.get("mode").is_none())
+        .unwrap_or(false);
+    migrate_middle_click(&mut settings, legacy_middle);
     Ok(settings)
+}
+
+fn migrate_middle_click(settings: &mut SettingsFile, from_legacy_toggle: bool) {
+    let m = &mut settings.invoke.middle_click;
+    if from_legacy_toggle || m.mode.is_empty() {
+        m.mode = if m.enabled { "panel".into() } else { "off".into() };
+    }
+    if !matches!(m.mode.as_str(), "off" | "panel" | "parentFolder") {
+        m.mode = if m.enabled { "panel".into() } else { "off".into() };
+    }
+    m.enabled = m.mode != "off";
+}
+
+/// 旧版单一 positionMode → 鼠标/快捷键两套；鼠标侧不允许 cursor
+fn migrate_panel_position(settings: &mut SettingsFile, from_legacy: bool) {
+    if from_legacy {
+        match settings.panel.position_mode.as_str() {
+            "cursor" => {
+                settings.panel.mouse_position_mode = "center".into();
+                settings.panel.hotkey_position_mode = "cursor".into();
+            }
+            "remember" => {
+                settings.panel.mouse_position_mode = "remember".into();
+                settings.panel.hotkey_position_mode = "remember".into();
+            }
+            _ => {
+                settings.panel.mouse_position_mode = "center".into();
+                settings.panel.hotkey_position_mode = "center".into();
+            }
+        }
+    }
+    if settings.panel.mouse_position_mode == "cursor" {
+        settings.panel.mouse_position_mode = "center".into();
+    }
+    if settings.panel.cursor_anchor == "topRight" {
+        settings.panel.cursor_anchor = "topRow".into();
+    }
+    if !matches!(
+        settings.panel.cursor_anchor.as_str(),
+        "center" | "topRow" | "categoryBar"
+    ) {
+        settings.panel.cursor_anchor = "center".into();
+    }
+    // 同步兼容字段
+    settings.panel.position_mode = if settings.panel.hotkey_position_mode == "cursor" {
+        "cursor".into()
+    } else if settings.panel.mouse_position_mode == "remember"
+        || settings.panel.hotkey_position_mode == "remember"
+    {
+        "remember".into()
+    } else {
+        "center".into()
+    };
 }
 
 fn parse_window(text: &str) -> Result<WindowFile, ParseFail> {
@@ -390,7 +451,29 @@ pub fn validate_settings(s: &SettingsFile) -> Result<(), String> {
         return Err("边缘停留延迟需要在 0 到 500 毫秒之间".into());
     }
     canonical_hotkey(&s.invoke.toggle_panel_hotkey)?;
-    if !matches!(s.panel.position_mode.as_str(), "center" | "cursor" | "remember") {
+    canonical_hotkey(&s.general.search_hotkey)?;
+    if !matches!(
+        s.invoke.middle_click.mode.as_str(),
+        "off" | "panel" | "parentFolder"
+    ) {
+        return Err("鼠标中键方式无效".into());
+    }
+    if !matches!(s.panel.mouse_position_mode.as_str(), "center" | "remember") {
+        return Err("鼠标呼出位置无效".into());
+    }
+    if !matches!(
+        s.panel.hotkey_position_mode.as_str(),
+        "center" | "remember" | "cursor"
+    ) {
+        return Err("快捷键呼出位置无效".into());
+    }
+    if !matches!(
+        s.panel.cursor_anchor.as_str(),
+        "center" | "topRow" | "topRight" | "categoryBar"
+    ) {
+        return Err("光标锚点无效".into());
+    }
+    if !matches!(s.panel.position_mode.as_str(), "center" | "remember" | "cursor") {
         return Err("面板位置无效".into());
     }
     if !matches!(s.panel.page_nav.as_str(), "sidebar" | "top" | "right" | "bottom") {
@@ -417,6 +500,9 @@ pub fn validate_settings(s: &SettingsFile) -> Result<(), String> {
     }
     if !matches!(s.appearance.ui_style.as_str(), "rounded" | "tile" | "flat") {
         return Err("界面风格无效".into());
+    }
+    if !matches!(s.appearance.item_name_lines.as_str(), "single" | "multi") {
+        return Err("图标名称行数无效".into());
     }
     if !(10..=20).contains(&s.appearance.font_size) {
         return Err("文字大小需要在 10 到 20 之间".into());
@@ -445,6 +531,9 @@ pub fn validate_settings(s: &SettingsFile) -> Result<(), String> {
             return Err("自定义皮肤 id 无效或重复".into());
         }
         validate_name(&skin.name)?;
+    }
+    if !crate::browsers::is_known(s.search.browser.trim()) {
+        return Err(format!("不支持的搜索浏览器：{}", s.search.browser));
     }
     let mut prefixes = HashSet::new();
     for engine in &s.search.engines {

@@ -1,4 +1,5 @@
 mod backdrop;
+mod browsers;
 mod commands;
 mod explorer_menu;
 mod filedrop;
@@ -68,6 +69,7 @@ pub fn run() {
                 settings_locked: AtomicBool::new(false),
                 window_locked: AtomicBool::new(false),
                 blur_suspend: AtomicBool::new(false),
+                geom_suspend: AtomicBool::new(false),
                 panel_pinned: AtomicBool::new(false),
                 hotkeys: Mutex::new(std::collections::HashMap::new()),
                 hotkey_ids: Mutex::new(std::collections::HashMap::new()),
@@ -160,7 +162,7 @@ pub fn run() {
             if settings.invoke.edge_dock.enabled {
                 winctl::start_edge(app.handle());
             }
-            if settings.invoke.middle_click.enabled {
+            if settings.invoke.middle_click.mode != "off" {
                 let _ = platform::start_hook(app.handle());
             }
             let _ = sync_autostart(app.handle(), settings.general.autostart);
@@ -198,6 +200,7 @@ pub fn run() {
             commands::page_auto_arrange,
             commands::page_set_auto_arrange,
             commands::item_add_folder_mirror,
+            commands::icon_preview,
             commands::item_update,
             commands::item_remove,
             commands::item_place,
@@ -209,6 +212,7 @@ pub fn run() {
             commands::folder_mirror_list,
             commands::folder_mirror_open,
             commands::open_http,
+            commands::browsers_list,
             commands::app_library_scan,
             commands::icons_for_items,
             commands::settings_get,
@@ -233,6 +237,7 @@ pub fn run() {
             commands::open_settings,
             commands::app_quit,
             commands::blur_set,
+            commands::geom_persist_set,
             commands::panel_lock_set,
             commands::floater_pounce,
             commands::floater_move,
@@ -243,7 +248,8 @@ pub fn run() {
             commands::floater_restore_ball,
             commands::onboarding_done,
             commands::system_info,
-            commands::panel_backdrop_luma
+            commands::panel_backdrop_luma,
+            commands::cursor_move_to
         ])
         .build(context)
         .expect("DeskTidy 启动失败");

@@ -236,7 +236,8 @@ pub fn open_folder(path: &Path) -> Result<(), String> {
     shell_execute("open", &path.to_string_lossy(), "", "").map_err(|e| e)
 }
 
-pub fn open_http(url: &str) -> Result<(), String> {
+/// 用系统默认关联打开 http(s)。
+pub fn open_http_default(url: &str) -> Result<(), String> {
     let lower = url.to_ascii_lowercase();
     if !(lower.starts_with("https://") || lower.starts_with("http://")) {
         return Err("只打开 http 或 https 地址".into());
@@ -245,6 +246,30 @@ pub fn open_http(url: &str) -> Result<(), String> {
         return Err("网址无效".into());
     }
     shell_execute("open", url, "", "")
+}
+
+/// 用指定 exe 打开 URL（浏览器路径 + 网址参数）。
+pub fn open_with_exe(exe: &str, url: &str) -> Result<(), String> {
+    if exe.contains(['\n', '\r', '\0']) || url.contains(['\n', '\r', '\0']) {
+        return Err("路径或网址无效".into());
+    }
+    if !Path::new(exe).is_file() {
+        return Err("找不到浏览器程序".into());
+    }
+    Command::new(exe)
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("无法启动浏览器：{e}"))
+}
+
+/// 提取浏览器 exe 图标 PNG（供设置页图标行使用）。
+pub(crate) fn extract_browser_icon(exe: &str, size: u32) -> Option<Vec<u8>> {
+    extract_icon_strict(exe, 0, size)
+}
+
+pub(crate) fn browser_icon_cache_key(parts: &[&str]) -> String {
+    hash_key(parts)
 }
 
 pub fn open_inside(root: &Path, relative: &str) -> Result<(), String> {
@@ -791,6 +816,45 @@ fn raster_to_png(path: &str, size: u32) -> Option<Vec<u8>> {
     let mut png = Vec::new();
     image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
     Some(png)
+}
+
+/// 给属性页预览用：从 exe / dll / lnk 等取第一个图标，写成临时 PNG 后返回路径。
+/// 位图则原样返回（前端可直接显示）。
+pub fn preview_icon(paths: &Paths, src: &str) -> Result<String, String> {
+    const SIDE: u32 = 96;
+    let src_path = Path::new(src);
+    if !src_path.is_file() {
+        return Err(format!("找不到图标文件：{src}"));
+    }
+    if is_raster_icon(src) {
+        return Ok(src.to_string());
+    }
+    let ext = src_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !matches!(ext.as_str(), "exe" | "dll" | "lnk" | "icl" | "cpl" | "scr") {
+        return Err("不支持的图标格式".into());
+    }
+    // 多图标资源里取不到指定序号时，extract_icon_strict 会退回第一个。
+    let png = extract_icon_strict(src, 0, SIDE)
+        .or_else(|| extract_path_icon(src, 0, SIDE))
+        .ok_or_else(|| "无法从该文件中提取图标".to_string())?;
+    let mtime = fs::metadata(src_path)
+        .ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let key = hash_key(&[src, &mtime.to_string(), &SIDE.to_string(), "preview-v1"]);
+    let dir = paths.icons().join("preview");
+    let dest = dir.join(format!("{key}.png"));
+    if !dest.exists() {
+        fs::create_dir_all(&dir).map_err(|e| format!("无法创建目录：{e}"))?;
+        fs::write(&dest, &png).map_err(|e| format!("无法保存预览：{e}"))?;
+    }
+    Ok(dest.to_string_lossy().to_string())
 }
 
 /// 把用户手动指定的图标统一转成 PNG，保存到程序数据目录（custom-icons）。

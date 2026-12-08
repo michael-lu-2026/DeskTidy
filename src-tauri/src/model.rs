@@ -24,6 +24,9 @@ fn default_launch_on() -> String {
 fn default_hotkey() -> String {
     "Alt+Space".into()
 }
+fn default_search_hotkey() -> String {
+    "Ctrl+F".into()
+}
 fn default_edge() -> String {
     "right".into()
 }
@@ -34,6 +37,9 @@ fn default_delay() -> u32 {
     200
 }
 fn default_position_mode() -> String {
+    "center".into()
+}
+fn default_cursor_anchor() -> String {
     "center".into()
 }
 fn default_page_nav() -> String {
@@ -85,6 +91,9 @@ fn default_icon_gap() -> String {
 fn default_icon_gap_px() -> u32 {
     14
 }
+fn default_item_name_lines() -> String {
+    "multi".into()
+}
 fn default_texture() -> String {
     "default".into()
 }
@@ -96,6 +105,9 @@ fn default_height() -> f64 {
 }
 fn default_engines() -> Vec<SearchEngine> {
     SettingsFile::default().search.engines
+}
+fn default_search_browser() -> String {
+    "system".into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -240,6 +252,12 @@ pub struct GeneralSettings {
     pub hide_panel_after_launch: bool,
     #[serde(default = "default_true")]
     pub hide_panel_on_blur: bool,
+    /// 面板内打开搜索栏，默认 Ctrl+F
+    #[serde(default = "default_search_hotkey")]
+    pub search_hotkey: String,
+    /// 滚轮在当前面板循环选中图标（只选中不打开）
+    #[serde(default)]
+    pub wheel_select: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -252,10 +270,26 @@ pub struct InvokeSettings {
     #[serde(default)]
     pub edge_dock: EdgeDockSettings,
     #[serde(default)]
-    pub middle_click: Toggle,
+    pub middle_click: MiddleClickSettings,
     /// 首次安装默认开启悬浮球（小黑猫）
     #[serde(default = "default_floater")]
     pub floater: Toggle,
+}
+
+/// 鼠标中键：off 无操作 / panel 呼出面板 / parentFolder 打开父文件夹
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MiddleClickSettings {
+    /// off | panel | parentFolder
+    #[serde(default = "default_middle_mode")]
+    pub mode: String,
+    /// 兼容旧版开关；与 mode 同步（mode != off 即为 true）
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+fn default_middle_mode() -> String {
+    "off".into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -281,8 +315,18 @@ pub struct Toggle {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelSettings {
+    /// 兼容旧配置；加载时拆到 mouse / hotkey
     #[serde(default = "default_position_mode")]
     pub position_mode: String,
+    /// 鼠标呼出（中键 / 悬浮球 / 托盘）：center | remember
+    #[serde(default = "default_position_mode")]
+    pub mouse_position_mode: String,
+    /// 快捷键呼出：center | remember | cursor
+    #[serde(default = "default_position_mode")]
+    pub hotkey_position_mode: String,
+    /// 快捷键选「鼠标附近」时的锚点：center | topRow | categoryBar（旧值 topRight 视为 topRow）
+    #[serde(default = "default_cursor_anchor")]
+    pub cursor_anchor: String,
     #[serde(default = "default_page_nav")]
     pub page_nav: String,
 }
@@ -319,6 +363,9 @@ pub struct AppearanceSettings {
     pub icon_gap_px: u32,
     #[serde(default = "default_true")]
     pub show_item_name: bool,
+    /// 图标名称行数：single=单行（悬停时标题栏显示全名）；multi=多行（现状）
+    #[serde(default = "default_item_name_lines")]
+    pub item_name_lines: String,
     #[serde(default = "default_true")]
     pub animations: bool,
     #[serde(default)]
@@ -329,6 +376,9 @@ pub struct AppearanceSettings {
     pub bg_color: Option<String>,
     #[serde(default)]
     pub bg_image: Option<String>,
+    /// 液态玻璃叠加纯色（#RRGGBB）；None 表示不着色
+    #[serde(default)]
+    pub glass_tint: Option<String>,
     #[serde(default = "default_font_family")]
     pub font_family: String,
     #[serde(default = "default_font_size")]
@@ -343,6 +393,9 @@ pub struct AppearanceSettings {
 pub struct SearchSettings {
     #[serde(default = "default_true")]
     pub pinyin: bool,
+    /// 搜索引擎打开所用浏览器：system / chrome / edge / firefox …
+    #[serde(default = "default_search_browser")]
+    pub browser: String,
     #[serde(default = "default_engines")]
     pub engines: Vec<SearchEngine>,
 }
@@ -446,6 +499,8 @@ impl Default for GeneralSettings {
             launch_on: default_launch_on(),
             hide_panel_after_launch: true,
             hide_panel_on_blur: true,
+            search_hotkey: default_search_hotkey(),
+            wheel_select: false,
         }
     }
 }
@@ -470,8 +525,16 @@ impl Default for InvokeSettings {
             toggle_panel_hotkey: default_hotkey(),
             tray_click_toggle: true,
             edge_dock: EdgeDockSettings::default(),
-            middle_click: Toggle::default(),
+            middle_click: MiddleClickSettings::default(),
             floater: default_floater(),
+        }
+    }
+}
+impl Default for MiddleClickSettings {
+    fn default() -> Self {
+        Self {
+            mode: default_middle_mode(),
+            enabled: false,
         }
     }
 }
@@ -479,6 +542,9 @@ impl Default for PanelSettings {
     fn default() -> Self {
         Self {
             position_mode: default_position_mode(),
+            mouse_position_mode: default_position_mode(),
+            hotkey_position_mode: default_position_mode(),
+            cursor_anchor: default_cursor_anchor(),
             page_nav: default_page_nav(),
         }
     }
@@ -499,11 +565,13 @@ impl Default for AppearanceSettings {
             icon_gap: default_icon_gap(),
             icon_gap_px: default_icon_gap_px(),
             show_item_name: true,
+            item_name_lines: default_item_name_lines(),
             animations: true,
             custom_skin_id: None,
             bg_mode: default_bg_mode(),
             bg_color: None,
             bg_image: None,
+            glass_tint: None,
             font_family: default_font_family(),
             font_size: default_font_size(),
             ui_style: default_ui_style(),
@@ -514,6 +582,7 @@ impl Default for SearchSettings {
     fn default() -> Self {
         Self {
             pinyin: true,
+            browser: default_search_browser(),
             engines: vec![
                 SearchEngine {
                     prefix: ":b".into(),

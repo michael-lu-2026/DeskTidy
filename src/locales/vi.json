@@ -308,5 +308,14 @@
   "添加到分类": "Thêm vào danh mục",
   "{names} 等 {count} 项": "{names} … ({count} mục)",
   "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Nhấn tổ hợp phím để ghi nhận, tối đa Ctrl+Alt+Shift+Win+phím chính.",
-  "当前：{hotkey}": "Hiện tại: {hotkey}"
+  "当前：{hotkey}": "Hiện tại: {hotkey}",
+  "液态着色": "Tô màu thủy tinh lỏng",
+  "叠一层半透明纯色，用来改液态玻璃的色调；选「无着色」恢复原样。": "Phủ một lớp màu đặc trong suốt để đổi tông kính lỏng. Chọn “Không tô màu” để trở lại.",
+  "无着色": "Không tô màu",
+  "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Chỉnh độ đậm, phủ màu đặc đổi tông, hoặc lót ảnh phía sau kính.",
+  "透明度": "Độ trong suốt",
+  "图标名称": "Tên biểu tượng",
+  "单行": "Một dòng",
+  "多行": "Nhiều dòng",
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Một dòng sẽ cắt tên; đưa chuột lên biểu tượng để xem tên đầy đủ trên thanh tiêu đề. Nhiều dòng vẫn tối đa hai dòng như hiện tại."
 }

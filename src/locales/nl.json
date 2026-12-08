@@ -308,5 +308,14 @@
   "添加到分类": "Toevoegen aan categorie",
   "{names} 等 {count} 项": "{names} … ({count} items)",
   "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Druk op een toetscombinatie om op te slaan, maximaal Ctrl+Alt+Shift+Win+toets.",
-  "当前：{hotkey}": "Huidig: {hotkey}"
+  "当前：{hotkey}": "Huidig: {hotkey}",
+  "液态着色": "Liquid tint",
+  "叠一层半透明纯色，用来改液态玻璃的色调；选「无着色」恢复原样。": "Leg een halfdoorzichtige effen kleur over de liquid glass om de tint te wijzigen. “Geen tint” herstelt.",
+  "无着色": "Geen tint",
+  "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Pas de sterkte aan, leg een effen tint overheen of plaats een afbeelding achter het glas.",
+  "透明度": "Dekking",
+  "图标名称": "Pictogramnaam",
+  "单行": "Eén regel",
+  "多行": "Meerdere regels",
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Eén regel kort de naam af; bij hover verschijnt de volledige naam in de titelbalk. Meerdere regels blijven max. twee regels."
 }

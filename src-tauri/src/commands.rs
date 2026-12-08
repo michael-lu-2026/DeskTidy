@@ -229,7 +229,7 @@ fn apply_runtime(app: &AppHandle) {
     } else {
         winctl::stop_edge(app);
     }
-    if settings.invoke.middle_click.enabled {
+    if settings.invoke.middle_click.mode != "off" {
         let _ = platform::start_hook(app);
     } else {
         platform::stop_hook(app);
@@ -572,6 +572,12 @@ pub fn item_add_folder_mirror(app: AppHandle, path: String, category_id: String)
     Ok(AddPayload { added, failed, data })
 }
 
+/// 属性页预览：从 exe / dll / lnk 等抽第一个图标，返回可显示的 PNG 路径。
+#[tauri::command]
+pub fn icon_preview(state: State<DeskState>, path: String) -> Result<String, String> {
+    shell::preview_icon(&state.paths, path.trim())
+}
+
 #[tauri::command]
 pub fn item_update(
     app: AppHandle,
@@ -883,9 +889,15 @@ pub fn folder_mirror_open(state: State<DeskState>, item_id: String, relative_pat
 }
 
 #[tauri::command]
-pub fn open_http(url: String) -> Result<(), String> {
+pub fn open_http(url: String, browser: Option<String>) -> Result<(), String> {
     let url = normalize_url(&url)?;
-    shell::open_http(&url)
+    let id = browser.as_deref().unwrap_or("system");
+    crate::browsers::open_http(&url, id)
+}
+
+#[tauri::command]
+pub fn browsers_list(state: State<DeskState>) -> Vec<crate::browsers::BrowserInfo> {
+    crate::browsers::list(&state.paths)
 }
 
 #[tauri::command]
@@ -920,7 +932,39 @@ pub fn settings_update(app: AppHandle, settings: SettingsFile) -> Result<Setting
     let mut incoming = settings;
     let want_hide = incoming.desktop.hide_icons;
     incoming.desktop.hide_icons = old.desktop.hide_icons;
+    if !matches!(
+        incoming.invoke.middle_click.mode.as_str(),
+        "off" | "panel" | "parentFolder"
+    ) {
+        incoming.invoke.middle_click.mode = "off".into();
+    }
+    incoming.invoke.middle_click.enabled = incoming.invoke.middle_click.mode != "off";
+    if incoming.panel.mouse_position_mode == "cursor" {
+        incoming.panel.mouse_position_mode = "center".into();
+    }
+    if incoming.panel.cursor_anchor == "topRight" {
+        incoming.panel.cursor_anchor = "topRow".into();
+    }
+    if !matches!(
+        incoming.panel.cursor_anchor.as_str(),
+        "center" | "topRow" | "categoryBar"
+    ) {
+        incoming.panel.cursor_anchor = "center".into();
+    }
+    incoming.panel.position_mode = if incoming.panel.hotkey_position_mode == "cursor" {
+        "cursor".into()
+    } else if incoming.panel.mouse_position_mode == "remember"
+        || incoming.panel.hotkey_position_mode == "remember"
+    {
+        "remember".into()
+    } else {
+        "center".into()
+    };
     incoming.invoke.toggle_panel_hotkey = canonical_hotkey(&incoming.invoke.toggle_panel_hotkey)?;
+    incoming.general.search_hotkey = canonical_hotkey(&incoming.general.search_hotkey)?;
+    if incoming.search.browser.trim().is_empty() || !crate::browsers::is_known(incoming.search.browser.trim()) {
+        incoming.search.browser = "system".into();
+    }
     if let Some(data) = state.data_ref_clone() {
         store::validate_data(&data, &incoming.invoke.toggle_panel_hotkey)?;
     }
@@ -1330,6 +1374,11 @@ pub fn blur_set(state: State<DeskState>, suspended: bool) {
 }
 
 #[tauri::command]
+pub fn geom_persist_set(state: State<DeskState>, suspended: bool) {
+    state.geom_suspend.store(suspended, Ordering::SeqCst);
+}
+
+#[tauri::command]
 pub fn panel_lock_set(app: AppHandle, locked: bool) {
     app.state::<DeskState>().panel_pinned.store(locked, Ordering::SeqCst);
     winctl::apply_panel_topmost(&app);
@@ -1412,6 +1461,12 @@ pub fn system_info() -> platform::SystemInfo {
 #[tauri::command]
 pub fn panel_backdrop_luma(app: AppHandle) -> Result<crate::backdrop::BackdropLuma, String> {
     crate::backdrop::sample_panel_backdrop(&app)
+}
+
+/// 滚轮轮询选中后：把系统光标移到屏幕物理像素坐标
+#[tauri::command]
+pub fn cursor_move_to(x: i32, y: i32) -> Result<(), String> {
+    platform::cursor_move_to_screen(x, y)
 }
 
 fn normalize_url(input: &str) -> Result<String, String> {

@@ -90,15 +90,28 @@ export interface Settings {
     launchOn: "singleClick" | "doubleClick";
     hidePanelAfterLaunch: boolean;
     hidePanelOnBlur: boolean;
+    /** 面板内打开搜索栏，默认 Ctrl+F */
+    searchHotkey: string;
+    /** 滚轮循环选中图标（只选中不打开） */
+    wheelSelect?: boolean;
   };
   invoke: {
     togglePanelHotkey: string;
     trayClickToggle: boolean;
     edgeDock: { enabled: boolean; edge: "left" | "right" | "top"; monitor: "primary" | "cursor"; hoverDelayMs: number };
-    middleClick: { enabled: boolean };
+    /** off=无操作；panel=呼出面板；parentFolder=打开父文件夹 */
+    middleClick: { mode: "off" | "panel" | "parentFolder"; enabled?: boolean };
     floater: { enabled: boolean };
   };
-  panel: { positionMode: "center" | "cursor" | "remember"; pageNav: "sidebar" | "top" | "right" | "bottom" };
+  panel: {
+    /** @deprecated 兼容旧配置 */
+    positionMode?: "center" | "remember" | "cursor";
+    mousePositionMode: "center" | "remember";
+    hotkeyPositionMode: "center" | "remember" | "cursor";
+    /** 快捷键「鼠标附近」时：光标为中心 / 面板第一行居中 / 分类栏 */
+    cursorAnchor: "center" | "topRow" | "categoryBar";
+    pageNav: "sidebar" | "top" | "right" | "bottom";
+  };
   appearance: {
     skinId: string;
     theme: "system" | "light" | "dark";
@@ -118,21 +131,38 @@ export interface Settings {
     /** 仅 iconGap === "custom" 时生效，单位 px */
     iconGapPx?: number;
     showItemName: boolean;
+    /** 单行：悬停时标题栏显示全名；多行：与现在一样可折两行 */
+    itemNameLines?: "single" | "multi";
     animations: boolean;
     customSkinId: string | null;
     bgMode?: "solid" | "image";
     bgColor?: string | null;
     bgImage?: string | null;
+    /** 液态玻璃叠加纯色（#RRGGBB）；空则不着色 */
+    glassTint?: string | null;
     fontFamily?: "system" | "yahei" | "pingfang" | "mono";
     fontSize?: number;
     /** 界面风格：圆角=当前默认；磁贴=选中描边+紧间距；扁平=直角 */
     uiStyle?: "rounded" | "tile" | "flat";
   };
-  search: { pinyin: boolean; engines: SearchEngine[] };
+  search: {
+    pinyin: boolean;
+    /** system=系统默认；其余为 chrome/edge/firefox 等 */
+    browser?: string;
+    engines: SearchEngine[];
+  };
   desktop: { hideIcons: boolean };
   folderMirror: { showHidden: boolean };
   ui: { onboardingDone: boolean; lastBackupAt: string | null };
   customSkins: CustomSkin[];
+}
+
+export interface BrowserInfo {
+  id: string;
+  name: string;
+  installed: boolean;
+  path?: string;
+  iconPath?: string;
 }
 
 export interface WindowState {

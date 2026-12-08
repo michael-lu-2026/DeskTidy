@@ -308,5 +308,14 @@
   "添加到分类": "Ajouter à la catégorie",
   "{names} 等 {count} 项": "{names} … ({count} éléments)",
   "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Appuyez sur une combinaison pour l'enregistrer, jusqu'à Ctrl+Alt+Shift+Win+touche.",
-  "当前：{hotkey}": "Actuel : {hotkey}"
+  "当前：{hotkey}": "Actuel : {hotkey}",
+  "液态着色": "Teinte liquide",
+  "叠一层半透明纯色，用来改液态玻璃的色调；选「无着色」恢复原样。": "Superposez une couleur unie translucide pour modifier la teinte du verre liquide. « Sans teinte » pour réinitialiser.",
+  "无着色": "Sans teinte",
+  "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Réglez l’intensité, superposez une teinte unie, ou placez une image derrière le verre.",
+  "透明度": "Opacité",
+  "图标名称": "Nom de l’icône",
+  "单行": "Une ligne",
+  "多行": "Plusieurs lignes",
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Une ligne tronque le nom ; survolez une icône pour voir le nom complet dans la barre de titre. Plusieurs lignes restent limitées à deux."
 }

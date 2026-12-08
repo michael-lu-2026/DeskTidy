@@ -41,7 +41,7 @@ button:focus-visible, .tile:focus-visible, .nav-item:focus-visible, .title-btn:f
   flex-direction: column;
   min-height: 0;
   color: var(--text-primary);
-  background: var(--bg-panel);
+  background: var(--bg-chrome, var(--bg-panel));
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   box-shadow: var(--shell-shadow, var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.1));
@@ -140,9 +140,10 @@ html[data-animations="off"] .shell { animation: none; }
   border-radius: inherit;
   border: none;
   overflow: hidden;
+  /* 着色叠在浅雾之上，色调才看得见；多层里越靠前越在上 */
   background:
-    linear-gradient(var(--glass-fill, transparent), var(--glass-fill, transparent)),
-    linear-gradient(var(--glass-tint, transparent), var(--glass-tint, transparent));
+    linear-gradient(var(--glass-tint, transparent), var(--glass-tint, transparent)),
+    linear-gradient(var(--glass-fill, transparent), var(--glass-fill, transparent));
   box-shadow:
     var(--glass-inset-a, none),
     var(--glass-inset-b, none);
@@ -272,7 +273,15 @@ html[data-animations="off"] .shell { animation: none; }
   letter-spacing: 0.4px;
   color: var(--text-primary);
 }
-.cat-eyes { display: block; overflow: visible; cursor: default; }
+.cat-eyes {
+  display: block;
+  overflow: visible;
+  cursor: pointer;
+  /* 只扩大眼睛本身的可点范围，不要把整条标题栏算进去 */
+  padding: 6px 4px;
+  margin: -6px -4px;
+  box-sizing: content-box;
+}
 .cat-eye {
   transform-box: fill-box;
   transform-origin: center;
@@ -350,7 +359,7 @@ html[data-animations="off"] .shell { animation: none; }
   padding: 6px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--bg-panel);
+  background: var(--bg-chrome, var(--bg-panel));
   box-shadow: var(--shadow);
   backdrop-filter: blur(16px);
   display: flex;
@@ -582,6 +591,8 @@ html[data-animations="off"] .shell { animation: none; }
   background: var(--bg-surface);
   border: 1px solid var(--border);
   cursor: grab;
+  overflow: hidden;
+  z-index: 3;
   transition: left 160ms ease, top 160ms ease, margin-top 180ms ease, box-shadow 160ms ease, background 140ms ease, border-color 140ms ease, opacity 120ms ease;
 }
 .cat-card:hover,
@@ -700,6 +711,7 @@ html[data-animations="off"] .shell { animation: none; }
 }
 .free-tile {
   position: absolute;
+  z-index: 1;
   transition: left 140ms ease, top 140ms ease, opacity 120ms ease, background 120ms ease;
 }
 .free-tile.dragging {
@@ -768,6 +780,20 @@ html[data-animations="off"] .shell { animation: none; }
   font-size: var(--font-size, 12px); line-height: 1.3; text-align: center; max-width: 100%;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.shell[data-item-name-lines="single"] .tile-name {
+  display: block;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: unset;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.brand-name.brand-hover-name {
+  max-width: min(52vw, 420px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .placeholder {
   margin-top: var(--gap-title-grid);
   min-height: 84px;
@@ -812,7 +838,7 @@ html[data-animations="off"] .shell { animation: none; }
 .menu {
   min-width: 210px;
   padding: 6px;
-  background: var(--bg-panel);
+  background: var(--bg-chrome, var(--bg-panel));
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: var(--shadow);
@@ -836,7 +862,7 @@ html[data-animations="off"] .shell { animation: none; }
 .dialog-mask { inset: 0; background: rgba(0,0,0,0.28); display: grid; place-items: center; }
 .dialog {
   width: min(480px, calc(100% - 32px));
-  background: var(--bg-panel);
+  background: var(--bg-chrome, var(--bg-panel));
   color: var(--text-primary);
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -883,7 +909,7 @@ html[data-animations="off"] .shell { animation: none; }
 .tab .rename { width: 72px; height: 24px; flex: none; text-align: center; }
 .cat-card-head .rename { width: 100%; max-width: 140px; height: 24px; flex: none; }
 
-.settings { height: 100%; display: flex; background: var(--bg-panel); }
+.settings { height: 100%; display: flex; background: var(--bg-chrome, var(--bg-panel)); }
 .set-nav { width: 180px; flex: none; border-right: 1px solid var(--border); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; }
 .set-nav button { height: 36px; text-align: left; border-radius: 6px; padding: 0 10px; font-size: 13px; }
 .set-nav button.active { background: var(--bg-selected); font-weight: 600; }
@@ -1022,6 +1048,49 @@ html[data-animations="off"] .shell { animation: none; }
 .control .copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 /* 快捷键设置：说明占满整行，“当前”与右侧控件同一行，Fn 提示放在最下面 */
 .control.hotkey-control { flex-direction: column; align-items: stretch; gap: 8px; }
+/* 主选项 + 附属子选项（如：鼠标附近 → 光标相对面板） */
+.control.control-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.control.control-stack .control-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+}
+.control.control-stack.has-sub .control-main {
+  padding-bottom: 10px;
+}
+.control-sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  margin: 0 0 2px 12px;
+  padding: 10px 12px 10px 14px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+}
+.control-sub .copy strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.control-sub .hint {
+  font-size: 11px;
+}
+.segment.segment-sub {
+  flex-wrap: wrap;
+  max-width: min(420px, 100%);
+}
+.segment.segment-sub button {
+  height: 26px;
+  font-size: 11px;
+  padding: 0 8px;
+}
 .hotkey-control .copy-head { display: flex; flex-direction: column; gap: 4px; }
 .hotkey-line { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 /* 需要注意的提示：琥珀色 + ⚠ 标识，区别于普通说明文字 */
@@ -1043,7 +1112,7 @@ html[data-animations="off"] .shell { animation: none; }
 .switch.on i { left: 21px; }
 .segment { display: flex; gap: 4px; background: var(--bg-hover); padding: 3px; border-radius: 8px; }
 .segment button { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
-.segment button.on { background: var(--bg-panel); box-shadow: var(--shadow); }
+.segment button.on { background: var(--bg-chrome, var(--bg-panel)); box-shadow: var(--shadow); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 12px 0; }
 .skin-card { height: 110px; border-radius: 8px; border: 1px solid var(--border); overflow: hidden; text-align: left; position: relative; background: var(--bg-surface); }
 .skin-card.current { border: 2px solid var(--accent); }
@@ -1053,6 +1122,57 @@ html[data-animations="off"] .shell { animation: none; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; }
 .swatch.on { border-color: var(--text-primary); }
+.browser-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 6px;
+  align-items: center;
+}
+.browser-icon-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity 120ms, outline-color 120ms, border-color 120ms;
+}
+.browser-icon-btn.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.browser-icon-btn.disabled,
+.browser-icon-btn:disabled {
+  opacity: 0.38;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+.browser-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.browser-fallback {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+.browser-selected {
+  margin-top: 4px;
+}
 .slider { width: 180px; }
 .warn-text { color: var(--danger); }
 .floater-root {
@@ -1069,7 +1189,7 @@ html[data-animations="off"] .shell { animation: none; }
   margin: 4px;
   padding: 6px;
   min-width: 188px;
-  background: var(--bg-panel);
+  background: var(--bg-chrome, var(--bg-panel));
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 10px;

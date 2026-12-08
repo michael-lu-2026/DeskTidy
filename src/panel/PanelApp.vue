@@ -13,7 +13,7 @@ import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
 import { ACTION_LABELS, type Category, type Item, type MenuItemModel, type Page } from "@/shared/types";
 import { iconLayoutMetrics, resolveIconGap, resolveIconPx } from "@/styles/skins";
 import { useTexture } from "@/composables/useTexture";
-import { captureHotkeyEvent } from "@/shared/hotkeyCapture";
+import { captureHotkeyEvent, eventMatchesHotkey } from "@/shared/hotkeyCapture";
 import AppearancePane from "@/components/AppearancePane.vue";
 
 /** 外观吸附窗宽度（含与主面板间距） */
@@ -44,6 +44,8 @@ const pinned = ref(false);
 const themeMenuOpen = ref(false);
 const boardMenuOpen = ref(false);
 const appearanceDockOpen = ref(false);
+/** 单行名称模式下，悬停图标时在标题栏显示全名 */
+const hoverItemName = ref("");
 let appearanceDockBusy = false;
 /** 打开皮肤坞前主面板的逻辑坐标与尺寸，关闭时还原 */
 let appearanceDockRestore: { x: number; y: number; w: number; h: number } | null = null;
@@ -62,28 +64,35 @@ function closeSearch() {
   ui.query = "";
   (document.getElementById("search") as HTMLInputElement | null)?.blur();
 }
-/** 眼睛 / 搜索框整块：进入即展开 */
-function onSearchAreaEnter() {
+/** 仅悬浮在眼睛上才展开搜索框（标题名不算） */
+function onEyesEnter() {
   clearSearchHideTimer();
   searchShown.value = true;
 }
 /**
- * 失焦且指针不在眼睛/搜索框上 → 隐藏并清空，不管有没有关键字。
- * 仍聚焦或指针还在区域内则保留。
+ * 延迟后：焦点不在搜索框，且鼠标也不在眼睛 / 搜索框上 → 隐藏并清空。
  */
 function tryHideSearch() {
   clearSearchHideTimer();
   searchHideTimer = setTimeout(() => {
     searchHideTimer = null;
-    const root = document.querySelector(".brand-search");
+    const eyes = document.querySelector(".cat-eyes");
+    const drawer = document.querySelector(".search-drawer");
     const input = document.getElementById("search") as HTMLInputElement | null;
-    if (root?.matches(":hover")) return;
+    if (eyes?.matches(":hover")) return;
+    if (drawer?.matches(":hover")) return;
     if (input && document.activeElement === input) return;
     searchShown.value = false;
     ui.query = "";
-  }, 160);
+  }, 180);
 }
-function onSearchAreaLeave() {
+function onEyesLeave() {
+  tryHideSearch();
+}
+function onSearchDrawerEnter() {
+  clearSearchHideTimer();
+}
+function onSearchDrawerLeave() {
   tryHideSearch();
 }
 function onSearchBlur() {
@@ -92,6 +101,16 @@ function onSearchBlur() {
 const themeMode = computed<"light" | "dark" | "system">(() => settings.value?.appearance.theme ?? "system");
 
 const settings = computed(() => settingsStore.settings);
+const itemNameSingle = computed(() => (settings.value?.appearance.itemNameLines ?? "multi") === "single");
+watch(itemNameSingle, (on) => {
+  if (!on) hoverItemName.value = "";
+});
+function onTileNameEnter(name: string) {
+  if (itemNameSingle.value) hoverItemName.value = name;
+}
+function onTileNameLeave() {
+  hoverItemName.value = "";
+}
 const page = computed(() => data.pages.find((item) => item.id === ui.currentPageId) ?? data.pages[0]);
 /** 文件夹同步面板，或开启了自动排列：图标密铺换行 */
 const folderBoard = computed(() => !!page.value?.folderSyncPath || !!page.value?.autoArrange);
@@ -114,6 +133,35 @@ function clearSelection() {
 function selectOnly(id: string) {
   selectedIds.value = [id];
   ui.selectedId = id;
+}
+
+/** 中键「打开父文件夹」：优先光标下的图标，其次当前选中项 */
+async function openParentOfMiddleClick(screenX?: number, screenY?: number) {
+  let id = "";
+  if (typeof screenX === "number" && typeof screenY === "number") {
+    try {
+      const win = getCurrentWindow();
+      const factor = await win.scaleFactor();
+      const pos = await win.innerPosition();
+      const cx = (screenX - pos.x) / factor;
+      const cy = (screenY - pos.y) / factor;
+      const hit = document.elementFromPoint(cx, cy)?.closest("[data-item-id]") as HTMLElement | null;
+      id = hit?.dataset.itemId?.trim() || "";
+    } catch {
+      /* fall through */
+    }
+  }
+  if (!id) id = ui.selectedId;
+  if (!id) {
+    ui.toast(t("请先在面板中选中一个项目"));
+    return;
+  }
+  selectOnly(id);
+  try {
+    await api.reveal(id);
+  } catch (error) {
+    ui.toast(String(error));
+  }
 }
 function toggleSelect(id: string) {
   if (selectedIds.value.includes(id)) {
@@ -191,20 +239,33 @@ function measureBoardFlow() {
   boardFlowWidth.value = el.clientWidth;
 }
 
+/** 中文输入法常打出全角冒号，统一成半角再匹配 :b / :g */
+function normalizeSearchQuery(raw: string) {
+  return raw.trim().replace(/^：/, ":");
+}
+
+function isSearchEngineQuery(q: string) {
+  const query = normalizeSearchQuery(q);
+  if (!query) return false;
+  return !!settings.value?.search.engines.some((engine) => query.startsWith(engine.prefix));
+}
+
 const visibleCategories = computed(() => {
   const current = page.value;
   if (!current) return [];
-  const q = ui.query.trim();
+  const q = normalizeSearchQuery(ui.query);
+  // :b / :g 等搜索引擎前缀：不做名称过滤，避免把「:b」当成拼音去匹配图标
+  if (!q || isSearchEngineQuery(q)) return current.categories;
   const pinyin = settings.value?.search.pinyin !== false;
   return current.categories
     .map((category) => ({
       ...category,
-      items: q
-        ? category.items.filter((item) => matchesName(item.name, q, pinyin))
-        : category.items,
+      items: category.items.filter((item) => matchesName(item.name, q, pinyin)),
     }))
-    .filter((category) => !q || category.items.length > 0);
+    .filter((category) => category.items.length > 0);
 });
+
+const searchMatches = computed(() => visibleCategories.value.flatMap((category) => category.items));
 
 function pageMatchesQuery(target: Page, q: string) {
   const pinyin = settings.value?.search.pinyin !== false;
@@ -213,21 +274,25 @@ function pageMatchesQuery(target: Page, q: string) {
   );
 }
 
-/** 当前页没有命中时，自动切到第一个有结果的页面 */
+/** 当前页没有命中时，自动切到第一个有结果的页面，并选中第一个匹配项 */
 watch(
   () => ui.query,
-  (raw) => {
-    const q = raw.trim();
+  async (raw) => {
+    const q = normalizeSearchQuery(raw);
     if (!q) return;
-    if (settings.value?.search.engines.some((engine) => q.startsWith(engine.prefix))) return;
+    if (isSearchEngineQuery(q)) return;
     const current = page.value;
-    if (current && pageMatchesQuery(current, q)) return;
-    const hit = data.pages.find((item) => pageMatchesQuery(item, q));
-    if (hit) {
-      ui.currentPageId = hit.id;
-      ui.mirror = null;
-      ui.selectedId = "";
+    if (!(current && pageMatchesQuery(current, q))) {
+      const hit = data.pages.find((item) => pageMatchesQuery(item, q));
+      if (hit) {
+        ui.currentPageId = hit.id;
+        ui.mirror = null;
+      }
     }
+    await nextTick();
+    const first = searchMatches.value[0];
+    if (first) selectOnly(first.id);
+    else clearSelection();
   },
 );
 
@@ -310,8 +375,15 @@ function startTileDrag(event: PointerEvent, item: Item, cat: Category) {
     if (!flowEl) return;
     const rect = flowEl.getBoundingClientRect();
     const targetCatId = looseCat.value?.id ?? "__loose__";
-    const col = Math.max(0, Math.floor((cx - rect.left) / stepX));
-    const row = Math.max(0, Math.floor((cy - rect.top) / stepY));
+    let col = Math.max(0, Math.floor((cx - rect.left) / stepX));
+    let row = Math.max(0, Math.floor((cy - rect.top) / stepY));
+    // 松散摆放时避开分类卡片，避免图标被分组框盖住
+    const cats = currentCatRects();
+    if (cats.length && cats.some((c) => rectsOverlap(looseCellRect(col, row), c, CAT_GAP))) {
+      const clear = findLooseCellClearOfCats(col, row, new Set(), cats);
+      col = clear.col;
+      row = clear.row;
+    }
     dragTile.value = { item, itemId: item.id, catId: targetCatId, col, row, x: cx, y: cy };
   };
 
@@ -351,6 +423,7 @@ function startTileDrag(event: PointerEvent, item: Item, cat: Category) {
       }
       try {
         applyData(await api.placeItem(drop.itemId, targetCatId, drop.col, drop.row, originPos?.col, originPos?.row, swapId));
+        scheduleResolveBoard();
       } catch (error) {
         ui.toast(String(error));
       }
@@ -374,6 +447,16 @@ const CAT_GAP = 12;
 // 无分类松散图标（隐藏分类）
 const looseCat = computed<Category | null>(() => visibleCategories.value.find((c) => c.hidden) ?? null);
 
+type BoardRect = { x: number; y: number; w: number; h: number };
+
+function rectsOverlap(a: BoardRect, b: BoardRect, gap = CAT_GAP) {
+  return a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
+}
+
+function snap16(n: number) {
+  return Math.max(0, Math.round(n / 16) * 16);
+}
+
 function catBasePos(cat: Category, index: number) {
   if (cat.posX != null && cat.posY != null) return { x: cat.posX, y: cat.posY };
   // 默认按行排开；如果上面已有松散图标，初始排在它下面，但之后可以自由拖到面板任意位置
@@ -391,6 +474,16 @@ function catCardPos(cat: Category, index: number) {
   return catBasePos(cat, index);
 }
 
+function estimateCatSize(cat: Category) {
+  const el = document.querySelector<HTMLElement>(`.cat-card[data-category-id="${cat.id}"]`);
+  if (el) return { w: el.offsetWidth || 160, h: el.offsetHeight || 130 };
+  const m = gridMetrics.value;
+  const n = Math.max(1, cat.items.length);
+  const cols = Math.min(n, Math.max(1, flowCols()));
+  const rows = Math.ceil(n / cols);
+  return { w: cols * (m.w + 10) + 24, h: 40 + rows * (m.h + 10) + 16 };
+}
+
 function catCanvasHeight(cats: Category[]) {
   const m = gridMetrics.value;
   const stepY = m.h + m.gapY;
@@ -406,12 +499,13 @@ function catCanvasHeight(cats: Category[]) {
     .filter((c) => !c.hidden)
     .forEach((c, idx) => {
       const p = catCardPos(c, idx);
-      maxY = Math.max(maxY, p.y + 180);
+      const size = estimateCatSize(c);
+      maxY = Math.max(maxY, p.y + size.h + 24);
     });
   return maxY;
 }
 
-// 计算把 dragId 放到 (x, y) 后，其余分类的新位置：挡路的分类依次向右挤开
+// 计算把 dragId 放到 (x, y) 后，其余分类的新位置：挡路的分类向右或向下挤开
 function canvasBases() {
   return visibleCategories.value
     .filter((c) => !c.hidden)
@@ -419,30 +513,154 @@ function canvasBases() {
 }
 
 function squeezeLayout(dragId: string, x: number, y: number, w: number, h: number) {
-  type Rect = { x: number; y: number; w: number; h: number };
-  const rects = new Map<string, Rect>();
+  const rects = new Map<string, BoardRect>();
   for (const { cat, base } of canvasBases()) {
     if (cat.id === dragId) continue;
-    const el = document.querySelector<HTMLElement>(`.cat-card[data-category-id="${cat.id}"]`);
-    rects.set(cat.id, { x: base.x, y: base.y, w: el?.offsetWidth || 160, h: el?.offsetHeight || 130 });
+    const size = estimateCatSize(cat);
+    rects.set(cat.id, { x: base.x, y: base.y, w: size.w, h: size.h });
   }
-  const placed = new Map<string, Rect>();
+  const placed = new Map<string, BoardRect>();
   placed.set(dragId, { x, y, w, h });
-  const overlaps = (a: Rect, b: Rect) =>
-    a.x < b.x + b.w + CAT_GAP && a.x + a.w + CAT_GAP > b.x && a.y < b.y + b.h + CAT_GAP && a.y + a.h + CAT_GAP > b.y;
   const queue: string[] = [dragId];
   let guard = 0;
-  while (queue.length && guard < 300) {
+  while (queue.length && guard < 400) {
     guard += 1;
     const cur = placed.get(queue.shift()!)!;
     for (const [id, rect] of rects) {
-      if (placed.has(id) || !overlaps(cur, rect)) continue;
-      const moved = { ...rect, x: Math.round((cur.x + cur.w + CAT_GAP) / 16) * 16 };
+      if (placed.has(id) || !rectsOverlap(cur, rect)) continue;
+      // 优先右移；若右移后仍与拖动块纵向大面积重叠且下方更空，则改下移
+      let moved: BoardRect = { ...rect, x: snap16(cur.x + cur.w + CAT_GAP) };
+      if (rectsOverlap(cur, moved)) {
+        moved = { ...rect, x: snap16(rect.x), y: snap16(cur.y + cur.h + CAT_GAP) };
+      }
       placed.set(id, moved);
       queue.push(id);
     }
   }
   return placed;
+}
+
+/** 松散图标格子对应的画布矩形 */
+function looseCellRect(col: number, row: number): BoardRect {
+  const m = gridMetrics.value;
+  return {
+    x: col * (m.w + m.gapX),
+    y: row * (m.h + m.gapY),
+    w: m.w,
+    h: m.h,
+  };
+}
+
+/** 当前所有可见分类卡片的占位矩形 */
+function currentCatRects(excludeId?: string): BoardRect[] {
+  return canvasBases()
+    .filter(({ cat }) => cat.id !== excludeId)
+    .map(({ cat, base }) => {
+      const size = estimateCatSize(cat);
+      return { x: base.x, y: base.y, w: size.w, h: size.h };
+    });
+}
+
+/** 找一个不与任何分类卡片重叠的松散格子（从起点螺旋外扩） */
+function findLooseCellClearOfCats(startCol: number, startRow: number, occupied: Set<string>, catRects: BoardRect[]) {
+  const cols = flowCols();
+  const maxR = 40;
+  for (let r = 0; r <= maxR; r += 1) {
+    for (let dy = -r; dy <= r; dy += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const col = Math.max(0, startCol + dx);
+        const row = Math.max(0, startRow + dy);
+        if (col >= cols && r === 0) continue;
+        const key = `${col},${row}`;
+        if (occupied.has(key)) continue;
+        const cell = looseCellRect(col, row);
+        if (catRects.some((c) => rectsOverlap(cell, c, CAT_GAP))) continue;
+        return { col, row };
+      }
+    }
+  }
+  // 兜底：排到所有分类卡片下方
+  let bottom = 0;
+  for (const c of catRects) bottom = Math.max(bottom, c.y + c.h);
+  const m = gridMetrics.value;
+  const row = Math.max(0, Math.ceil((bottom + CAT_GAP) / (m.h + m.gapY)));
+  return { col: Math.min(startCol, Math.max(0, cols - 1)), row };
+}
+
+let resolveBusy = false;
+
+/** 消解：分类之间、分类与松散图标之间的重叠，并写回位置 */
+async function resolveBoardCollisions() {
+  if (resolveBusy || folderBoard.value || catDrag.value || dragTile.value) return;
+  resolveBusy = true;
+  try {
+    await nextTick();
+    measureBoardFlow();
+    // —— 1) 分类卡片互不重叠 ——
+    const bases = canvasBases();
+    const order = bases.map(({ cat }) => cat.id);
+    const placed = new Map<string, BoardRect>();
+    for (const { cat, base } of bases) {
+      const size = estimateCatSize(cat);
+      let rect: BoardRect = { x: base.x, y: base.y, w: size.w, h: size.h };
+      let guard = 0;
+      while (guard < 80) {
+        guard += 1;
+        const hit = Array.from(placed.values()).find((other) => rectsOverlap(rect, other));
+        if (!hit) break;
+        // 先右移，仍重叠则下移到对方下方
+        const right = { ...rect, x: snap16(hit.x + hit.w + CAT_GAP) };
+        if (!Array.from(placed.values()).some((other) => rectsOverlap(right, other))) {
+          rect = right;
+          break;
+        }
+        rect = { ...rect, x: snap16(rect.x), y: snap16(hit.y + hit.h + CAT_GAP) };
+      }
+      placed.set(cat.id, rect);
+    }
+    for (const id of order) {
+      const rect = placed.get(id);
+      const old = bases.find((b) => b.cat.id === id)?.base;
+      if (!rect || !old) continue;
+      if (old.x === rect.x && old.y === rect.y) continue;
+      applyData(await api.placeCategory(id, rect.x, rect.y));
+    }
+
+    // —— 2) 松散图标不得压在分类卡片下 ——
+    const loose = looseCat.value;
+    if (!loose || !loose.items.length) return;
+    await nextTick();
+    const catRects = currentCatRects();
+    const layout = layoutCategory(loose);
+    const occupied = new Set<string>();
+    const moves: { id: string; col: number; row: number }[] = [];
+    for (const item of loose.items) {
+      const pos = layout.coords.get(item.id) ?? { col: 0, row: 0 };
+      const cell = looseCellRect(pos.col, pos.row);
+      const blocked = catRects.some((c) => rectsOverlap(cell, c, CAT_GAP)) || occupied.has(`${pos.col},${pos.row}`);
+      if (!blocked) {
+        occupied.add(`${pos.col},${pos.row}`);
+        continue;
+      }
+      const next = findLooseCellClearOfCats(pos.col, pos.row, occupied, catRects);
+      occupied.add(`${next.col},${next.row}`);
+      if (next.col !== pos.col || next.row !== pos.row) {
+        moves.push({ id: item.id, col: next.col, row: next.row });
+      }
+    }
+    for (const move of moves) {
+      applyData(await api.placeItem(move.id, loose.id, move.col, move.row));
+    }
+  } catch (error) {
+    ui.toast(String(error));
+  } finally {
+    resolveBusy = false;
+  }
+}
+
+function scheduleResolveBoard() {
+  window.setTimeout(() => void resolveBoardCollisions(), 40);
 }
 
 function startCatDrag(event: PointerEvent, cat: Category, index: number) {
@@ -495,6 +713,7 @@ function startCatDrag(event: PointerEvent, cat: Category, index: number) {
         if (old && old.x === rect.x && old.y === rect.y) continue;
         applyData(await api.placeCategory(id, rect.x, rect.y));
       }
+      scheduleResolveBoard();
     } catch (error) {
       ui.toast(String(error));
     } finally {
@@ -555,6 +774,13 @@ onMounted(async () => {
       scheduleProbe(160);
       void syncFolderPageIfNeeded();
     }),
+    // 主面板被隐藏时（热键 / 失焦等）收起皮肤吸附，下次呼出不再带着打开状态
+    listen("panel:hidden", () => {
+      if (appearanceDockOpen.value) void closeAppearanceDock();
+    }),
+    listen<{ x?: number; y?: number }>("middle:parent-folder", (event) => {
+      void openParentOfMiddleClick(event.payload?.x, event.payload?.y);
+    }),
   ]);
   scheduleProbe(250);
   if (disposed) {
@@ -567,6 +793,7 @@ onMounted(async () => {
   window.addEventListener("keydown", onKey);
   await nextTick();
   attachBoardFlowObserver();
+  scheduleResolveBoard();
 });
 
 function attachBoardFlowObserver() {
@@ -578,10 +805,17 @@ function attachBoardFlowObserver() {
 }
 
 watch(
-  () => [ui.currentPageId, folderBoard.value, looseCat.value?.items.length ?? 0] as const,
+  () =>
+    [
+      ui.currentPageId,
+      folderBoard.value,
+      looseCat.value?.items.length ?? 0,
+      visibleCategories.value.filter((c) => !c.hidden).map((c) => `${c.id}:${c.items.length}:${c.posX ?? ""}:${c.posY ?? ""}`).join("|"),
+    ] as const,
   async () => {
     await nextTick();
     attachBoardFlowObserver();
+    scheduleResolveBoard();
   },
 );
 onUnmounted(() => {
@@ -724,8 +958,11 @@ async function openAppearanceDock() {
   appearanceDockBusy = true;
   try {
     const win = getCurrentWindow();
+    // 挂起几何持久化：皮肤坞临时加宽/挪位不能写进已保存尺寸
+    await api.setGeomPersist(true);
     const factor = await win.scaleFactor();
-    const size = await win.outerSize();
+    // 与 Rust set_size / Resized 一致，用客户区内尺寸，避免 outer 阴影把窗体越撑越大
+    const size = await win.innerSize();
     const pos = await win.outerPosition();
     const w = size.width / factor;
     const h = size.height / factor;
@@ -759,6 +996,7 @@ async function openAppearanceDock() {
   } catch (error) {
     appearanceDockOpen.value = false;
     appearanceDockRestore = null;
+    await api.setGeomPersist(false).catch(() => undefined);
     ui.toast(String(error));
   } finally {
     appearanceDockBusy = false;
@@ -778,7 +1016,7 @@ async function closeAppearanceDock() {
       await win.setPosition(new LogicalPosition(restore.x, restore.y));
     } else {
       const factor = await win.scaleFactor();
-      const size = await win.outerSize();
+      const size = await win.innerSize();
       const w = size.width / factor;
       const h = size.height / factor;
       await win.setSize(new LogicalSize(Math.max(420, w - APPEARANCE_DOCK_W), h));
@@ -788,6 +1026,10 @@ async function closeAppearanceDock() {
   } finally {
     appearanceDockRestore = null;
     appearanceDockBusy = false;
+    // 稍等 Resized 落地后再恢复持久化，避免异步事件把临时尺寸写回去
+    window.setTimeout(() => {
+      void api.setGeomPersist(false);
+    }, 120);
   }
 }
 
@@ -1258,6 +1500,16 @@ async function askDeleteCategory(id: string) {
   openDialog({ type: "delete-category", categoryId: id, strategy: other ? "move" : "remove", target: other?.id ?? "", canMove: !!other });
 }
 
+function openSearchBox() {
+  clearSearchHideTimer();
+  searchShown.value = true;
+  nextTick(() => {
+    const input = document.getElementById("search") as HTMLInputElement | null;
+    input?.focus();
+    input?.select();
+  });
+}
+
 function onKey(event: KeyboardEvent) {
   if (ui.editing) return;
   if (ui.dialog && event.key === "Escape") {
@@ -1269,8 +1521,14 @@ function onKey(event: KeyboardEvent) {
       void closeAppearanceDock();
       return;
     }
-    if (ui.query) ui.query = "";
+    if (searchShown.value || ui.query) closeSearch();
     else void hide();
+    return;
+  }
+  const searchAccel = settings.value?.general.searchHotkey || "Ctrl+F";
+  if (eventMatchesHotkey(event, searchAccel)) {
+    event.preventDefault();
+    openSearchBox();
     return;
   }
   if (event.ctrlKey && event.key === "Tab") {
@@ -1283,7 +1541,7 @@ function onKey(event: KeyboardEvent) {
   }
   const target = event.target as HTMLElement;
   if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
-    if (event.key === "Enter" && target.classList.contains("search")) void searchEnter();
+    // 主搜索框已由 @keydown.enter 处理；对话框里的 .search 不要误触发
     return;
   }
   if (event.key === "Enter") void searchEnter();
@@ -1310,9 +1568,12 @@ function onKey(event: KeyboardEvent) {
   }
 }
 async function searchEnter() {
-  const engine = settings.value?.search.engines.find((item) => ui.query.startsWith(item.prefix));
+  // 先固定关键字，避免回车关闭搜索框时把 query 清掉，误打开列表第一项（比如「此电脑」）
+  const q = normalizeSearchQuery(ui.query);
+  if (!q) return;
+  const engine = settings.value?.search.engines.find((item) => q.startsWith(item.prefix));
   if (engine) {
-    const keyword = ui.query.slice(engine.prefix.length).trim();
+    const keyword = q.slice(engine.prefix.length).trim();
     if (!keyword) {
       ui.toast(t("请在前缀后面输入关键词"));
       return;
@@ -1322,16 +1583,26 @@ async function searchEnter() {
       return;
     }
     try {
-      await api.openHttp(engine.url.replaceAll("{q}", encodeURIComponent(keyword)));
+      await api.openHttp(
+        engine.url.replaceAll("{q}", encodeURIComponent(keyword)),
+        settings.value?.search.browser || "system",
+      );
+      closeSearch();
       if (settings.value?.general.hidePanelAfterLaunch) await hide();
     } catch (error) {
       ui.toast(String(error));
     }
     return;
   }
-  const first = visibleCategories.value.flatMap((category) => category.items)[0];
-  if (first) await activate(first);
-  else if (ui.query) ui.toast(t("没有匹配的项目"));
+  const matches = searchMatches.value;
+  const selected = ui.selectedId ? matches.find((item) => item.id === ui.selectedId) : undefined;
+  const target = selected ?? matches[0];
+  if (target) {
+    await activate(target);
+    closeSearch();
+  } else {
+    ui.toast(t("没有匹配的项目"));
+  }
 }
 function moveSelection(dir: "left" | "right" | "up" | "down") {
   const nodes = [...document.querySelectorAll<HTMLElement>("[data-item-id]")];
@@ -1357,7 +1628,126 @@ function moveSelection(dir: "left" | "right" | "up" | "down") {
       best = node;
     }
   }
-  if (best?.dataset.itemId) ui.selectedId = best.dataset.itemId;
+  if (best?.dataset.itemId) selectOnly(best.dataset.itemId);
+}
+
+type BoardTile = { el: HTMLElement; id: string; x: number; y: number; h: number };
+
+function layoutSortTiles(items: BoardTile[]) {
+  if (!items.length) return [] as { el: HTMLElement; id: string }[];
+  const rowSlop = Math.max(20, Math.min(...items.map((r) => r.h)) * 0.55);
+  const sorted = [...items].sort((a, b) => {
+    if (Math.abs(a.y - b.y) > rowSlop) return a.y - b.y;
+    return a.x - b.x;
+  });
+  return sorted.map(({ el, id }) => ({ el, id }));
+}
+
+function tileFromEl(el: HTMLElement): BoardTile | null {
+  const id = el.dataset.itemId;
+  if (!id) return null;
+  const r = el.getBoundingClientRect();
+  return { el, id, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
+}
+
+/**
+ * 轮询顺序（以数据为准，避免散落图标因位置更靠上抢到分类前面）：
+ * 1) 所有非隐藏分类：分类卡片先上后下、同行左→右；卡内图标按屏幕布局
+ * 2) 最后才是分类外的散落图标（hidden 分类），同样按布局
+ */
+function boardTilesByLayout() {
+  const root = document.querySelector(".content.board");
+  const ordered: { el: HTMLElement; id: string }[] = [];
+  const seen = new Set<string>();
+
+  const cats = visibleCategories.value.filter((c) => !c.hidden && c.items.length);
+  const catEntries = cats.map((cat, idx) => {
+    const pos = catCardPos(cat, idx);
+    return { cat, idx, x: pos.x, y: pos.y };
+  });
+  const catSlop = 48;
+  catEntries.sort((a, b) => {
+    if (Math.abs(a.y - b.y) > catSlop) return a.y - b.y;
+    return a.x - b.x;
+  });
+
+  for (const { cat } of catEntries) {
+    const cardEl = root?.querySelector<HTMLElement>(`.cat-card[data-category-id="${cat.id}"]`) ?? null;
+    const tiles: BoardTile[] = [];
+    for (const item of cat.items) {
+      const el =
+        cardEl?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"]`) ??
+        root?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"]`) ??
+        null;
+      if (!el) continue;
+      const tile = tileFromEl(el);
+      if (tile) tiles.push(tile);
+    }
+    for (const tile of layoutSortTiles(tiles)) {
+      if (seen.has(tile.id)) continue;
+      seen.add(tile.id);
+      ordered.push(tile);
+    }
+  }
+
+  const loose = looseCat.value;
+  if (loose?.items.length) {
+    const tiles: BoardTile[] = [];
+    for (const item of loose.items) {
+      if (seen.has(item.id)) continue;
+      const el = root?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"]`);
+      // 只收分类外的散落图标
+      if (!el || el.closest(".cat-card")) continue;
+      const tile = tileFromEl(el);
+      if (tile) tiles.push(tile);
+    }
+    for (const tile of layoutSortTiles(tiles)) {
+      if (seen.has(tile.id)) continue;
+      seen.add(tile.id);
+      ordered.push(tile);
+    }
+  }
+
+  return ordered;
+}
+
+/** 滚轮轮询：只切换选中，不打开；顺序跟屏幕布局走 */
+function onBoardWheel(event: WheelEvent) {
+  if (!settings.value?.general.wheelSelect) return;
+  if (ui.dialog || ui.menu || ui.mirror || searchShown.value || appearanceDockOpen.value) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("input, textarea, .search-drawer, .menu, .dialog-mask, .appearance-dock")) return;
+  const tiles = boardTilesByLayout();
+  if (!tiles.length) return;
+  const delta = event.deltaY !== 0 ? event.deltaY : event.deltaX;
+  if (delta === 0) return;
+  event.preventDefault();
+  let idx = tiles.findIndex((tile) => tile.id === ui.selectedId);
+  if (idx < 0) idx = delta > 0 ? -1 : 0;
+  const next = delta > 0 ? (idx + 1) % tiles.length : (idx - 1 + tiles.length) % tiles.length;
+  const tile = tiles[next];
+  if (!tile) return;
+  selectOnly(tile.id);
+  void nextTick(async () => {
+    const el = tile.el.isConnected
+      ? tile.el
+      : document.querySelector<HTMLElement>(`.content.board [data-item-id="${tile.id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // 光标跟随到图标中心，方便直接左键打开
+    try {
+      const glyph = el.querySelector(".glyph") as HTMLElement | null;
+      const hit = (glyph ?? el).getBoundingClientRect();
+      const win = getCurrentWindow();
+      const factor = await win.scaleFactor();
+      const pos = await win.innerPosition();
+      const screenX = Math.round(pos.x + (hit.left + hit.width / 2) * factor);
+      const screenY = Math.round(pos.y + (hit.top + hit.height / 2) * factor);
+      await api.moveCursorTo(screenX, screenY);
+    } catch {
+      /* ignore */
+    }
+  });
 }
 
 const svgIcon = (body: string) =>
@@ -1391,11 +1781,31 @@ const propIconSrc = computed(() => {
     if (!item || item.customIcon) return "";
     return iconOf(item);
   }
+  const preview = String(dialog.iconPreview ?? "").trim();
+  if (preview) return assetUrl(preview);
   if (/\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(iconPath)) return assetUrl(iconPath);
   const item = data.itemOf(String(dialog.itemId ?? ""))?.item;
   if (item && iconPath === (item.customIcon ?? "")) return iconOf(item);
   return "";
 });
+
+async function refreshPropIconPreview(path: string) {
+  if (!ui.dialog || ui.dialog.type !== "props") return;
+  const trimmed = path.trim();
+  if (!trimmed || /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(trimmed)) {
+    ui.dialog.iconPreview = "";
+    return;
+  }
+  if (!/\.(exe|dll|lnk|icl|cpl|scr)$/i.test(trimmed)) {
+    ui.dialog.iconPreview = "";
+    return;
+  }
+  try {
+    ui.dialog.iconPreview = await api.previewIcon(trimmed);
+  } catch {
+    ui.dialog.iconPreview = "";
+  }
+}
 
 function iconOf(item: Item) {
   if (settingsStore.iconPaths[item.id]) return assetUrl(settingsStore.iconPaths[item.id]);
@@ -1618,6 +2028,7 @@ function openProps(item: Item) {
     workingDir: item.workingDir ?? "",
     runAsAdmin: item.runAsAdmin,
     iconPath: item.customIcon ?? "",
+    iconPreview: "",
     clearIcon: false,
   });
 }
@@ -1637,11 +2048,13 @@ function propPathLabel() {
 function onPropIconInput() {
   if (!ui.dialog) return;
   ui.dialog.clearIcon = !String(ui.dialog.iconPath ?? "").trim();
+  void refreshPropIconPreview(String(ui.dialog.iconPath ?? ""));
 }
 
 function resetPropIcon() {
   if (!ui.dialog) return;
   ui.dialog.iconPath = "";
+  ui.dialog.iconPreview = "";
   ui.dialog.clearIcon = true;
 }
 
@@ -1657,7 +2070,10 @@ async function browseProp(field: "path" | "sourcePath" | "workingDir" | "iconPat
   const picked = await api.withNativeDialog(() => open({ directory, multiple: false, filters }));
   if (typeof picked !== "string" || !ui.dialog) return;
   ui.dialog[field] = picked;
-  if (field === "iconPath") ui.dialog.clearIcon = false;
+  if (field === "iconPath") {
+    ui.dialog.clearIcon = false;
+    void refreshPropIconPreview(picked);
+  }
 }
 
 async function saveProperties() {
@@ -1751,6 +2167,7 @@ function captureHotkey(event: KeyboardEvent) {
     ref="shellRef"
     class="shell"
     :class="{ 'has-bg': hasBg, 'has-texture': hasGlassTexture }"
+    :data-item-name-lines="settings?.appearance.itemNameLines ?? 'multi'"
     @pointerdown="pointerDown"
     @click="ui.closeMenu(); themeMenuOpen = false; boardMenuOpen = false"
   >
@@ -1856,15 +2273,23 @@ function captureHotkey(event: KeyboardEvent) {
       </svg>
     </div>
     <header class="topbar" @pointerdown="dragWindow">
-      <div
-        class="brand-search"
-        :class="{ open: searchOpen }"
-        @mouseenter="onSearchAreaEnter"
-        @mouseleave="onSearchAreaLeave"
-      >
+      <div class="brand-search" :class="{ open: searchOpen }">
         <div class="brand">
-          <span class="brand-name">{{ settings?.general.programName?.trim() || "Tidy" }}</span>
-          <svg class="cat-eyes" viewBox="0 0 44 16" width="44" height="16" aria-hidden="true" @pointerdown.stop>
+          <span
+            class="brand-name"
+            :class="{ 'brand-hover-name': !!hoverItemName }"
+            :title="hoverItemName || undefined"
+          >{{ hoverItemName || settings?.general.programName?.trim() || "Tidy" }}</span>
+          <svg
+            class="cat-eyes"
+            viewBox="0 0 44 16"
+            width="44"
+            height="16"
+            aria-hidden="true"
+            @pointerdown.stop
+            @mouseenter="onEyesEnter"
+            @mouseleave="onEyesLeave"
+          >
             <g class="cat-eye">
               <path class="eye-shape" d="M2 4.5 C7.5 2.5 14.5 5.2 18.5 10.5 C13 12.6 5.5 11.2 2 4.5 Z" />
               <ellipse class="eye-pupil" cx="10.8" cy="7.9" rx="3.1" ry="3.1" />
@@ -1877,14 +2302,18 @@ function captureHotkey(event: KeyboardEvent) {
             </g>
           </svg>
         </div>
-        <div class="search-drawer">
+        <div
+          class="search-drawer"
+          @mouseenter="onSearchDrawerEnter"
+          @mouseleave="onSearchDrawerLeave"
+        >
           <input
             id="search"
             class="search"
             v-model="ui.query"
             :placeholder="t('panel.searchPlaceholder')"
-            @keydown.enter="nextTick(() => closeSearch())"
-            @keydown.esc="closeSearch()"
+            @keydown.enter.prevent.stop="searchEnter"
+            @keydown.esc.prevent.stop="closeSearch()"
             @blur="onSearchBlur"
           />
         </div>
@@ -1985,7 +2414,7 @@ function captureHotkey(event: KeyboardEvent) {
           <span v-else>{{ item.name }}</span>
         </button>
       </nav>
-      <section class="content board" @contextmenu="blankMenu" @pointerdown="startMarquee">
+      <section class="content board" @contextmenu="blankMenu" @pointerdown="startMarquee" @wheel="onBoardWheel">
         <div
           v-if="marquee && selectionRect()"
           class="marquee"
@@ -2044,7 +2473,9 @@ function captureHotkey(event: KeyboardEvent) {
                   :class="{ selected: isSelected(item.id), broken: broken[item.id] }"
                   :style="{ width: gridMetrics.w + 'px' }"
                   :data-item-id="item.id"
-                  :title="item.name"
+                  :title="itemNameSingle ? undefined : item.name"
+                  @mouseenter="onTileNameEnter(item.name)"
+                  @mouseleave="onTileNameLeave"
                   @dragstart.prevent
                   @click="clickItem(item, $event)"
                   @contextmenu.stop="itemMenu($event, item)"
@@ -2070,7 +2501,9 @@ function captureHotkey(event: KeyboardEvent) {
                     width: gridMetrics.w + 'px',
                   }"
                   :data-item-id="item.id"
-                  :title="item.name"
+                  :title="itemNameSingle ? undefined : item.name"
+                  @mouseenter="onTileNameEnter(item.name)"
+                  @mouseleave="onTileNameLeave"
                   @pointerdown.stop="startTileDrag($event, item, looseCat)"
                   @dragstart.prevent
                   @click="clickItem(item, $event)"
@@ -2125,7 +2558,9 @@ function captureHotkey(event: KeyboardEvent) {
                     :class="{ selected: isSelected(item.id), broken: broken[item.id], dragging: dragTile?.itemId === item.id }"
                     :style="{ width: gridMetrics.w + 'px' }"
                     :data-item-id="item.id"
-                    :title="item.name"
+                    :title="itemNameSingle ? undefined : item.name"
+                    @mouseenter="onTileNameEnter(item.name)"
+                    @mouseleave="onTileNameLeave"
                     @pointerdown.stop="startTileDrag($event, item, cat)"
                     @dragstart.prevent
                     @click="clickItem(item, $event)"

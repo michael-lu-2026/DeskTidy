@@ -123,11 +123,8 @@ fn panel_target_center(app: &AppHandle) -> Option<(f64, f64, f64)> {
     let pos = monitor.position();
     let size = monitor.size();
     let scale = monitor.scale_factor();
-    let (tx, ty) = match settings.panel.position_mode.as_str() {
-        "cursor" => cursor_xy().map(|(x, y)| (x as f64, y as f64)).unwrap_or((
-            pos.x as f64 + size.width as f64 / 2.0,
-            pos.y as f64 + size.height as f64 / 2.0,
-        )),
+    // 小猫扑向面板：跟鼠标呼出位置走（悬浮球属于鼠标呼出）
+    let (tx, ty) = match settings.panel.mouse_position_mode.as_str() {
         "remember" => {
             if let (Some(rx), Some(ry)) = (wf.panel.x, wf.panel.y) {
                 (rx + (wf.panel.width * scale) / 2.0, ry + (wf.panel.height * scale) / 2.0)
@@ -279,13 +276,23 @@ pub fn place_floater(app: &AppHandle, x: Option<f64>, y: Option<f64>) {
 }
 
 fn default_floater_pos(app: &AppHandle) -> (f64, f64) {
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+    let side = 68.0 * scale;
+    let margin = 16.0 * scale;
+    // 默认落在工作区右下角（任务栏右上方 / 托盘旁），避开任务栏
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let pos = monitor.position();
-        let size = monitor.size();
-        let scale = monitor.scale_factor();
-        // 考虑 DPI 缩放：56px 逻辑宽 + 16px 右边距，完整露出整只小黑猫和尾巴
-        let x = pos.x as f64 + size.width as f64 - (68.0 + 16.0) * scale;
-        let y = pos.y as f64 + (size.height as f64 / 2.0) - 34.0 * scale;
+        let (left, top, right, bottom) = work_area_at(
+            pos.x + (monitor.size().width as i32 / 2),
+            pos.y + (monitor.size().height as i32 / 2),
+        );
+        let x = (right as f64 - side - margin).max(left as f64 + margin);
+        let y = (bottom as f64 - side - margin).max(top as f64 + margin);
         return (x, y);
     }
     (40.0, 40.0)
@@ -323,7 +330,10 @@ pub fn show_panel(app: &AppHandle, source: &str) -> Result<(), String> {
             .as_ref()
             .map(|edge| edge.owned.store(false, Ordering::SeqCst));
     }
-    place_panel(app, source == "edge");
+    // 每次显示都按已保存尺寸套一遍，避免皮肤坞/临时拉伸把窗体带偏
+    let saved = app.state::<DeskState>().window_or_default();
+    adopt_window_size(app, &saved);
+    place_panel(app, source);
     let _ = window.show();
     apply_panel_topmost(app);
     crate::filedrop::attach(app);
@@ -356,6 +366,11 @@ fn finish_hide(app: &AppHandle) {
     if state.panel_pinned.swap(false, Ordering::SeqCst) {
         let _ = app.emit("panel:lock", json!({ "locked": false }));
     }
+    // 主面板收起时关掉设置窗；下次呼出不再带着上次的设置/皮肤状态
+    close_settings(app);
+    // 隐藏前先还原为已保存尺寸，避免皮肤坞拉宽后带着大窗体消失
+    let saved = state.window_or_default();
+    adopt_window_size(app, &saved);
     if let Some(window) = app.get_webview_window("panel") {
         let _ = window.set_always_on_top(false);
         let _ = window.hide();
@@ -366,6 +381,14 @@ fn finish_hide(app: &AppHandle) {
     }
     let _ = app.emit("panel:hidden", json!({ "source": "hide" }));
     refresh_tray(app);
+}
+
+/// 关掉设置窗（若开着）。主面板隐藏时调用，避免下次呼出又跟着出现。
+pub fn close_settings(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.close();
+    }
+    apply_panel_topmost(app);
 }
 
 pub fn toggle_panel(app: &AppHandle, source: &str) -> Result<(), String> {
@@ -387,18 +410,19 @@ pub fn panel_visible(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-fn place_panel(app: &AppHandle, edge: bool) {
+fn place_panel(app: &AppHandle, source: &str) {
     let Some(window) = app.get_webview_window("panel") else { return };
     let state = app.state::<DeskState>();
     let settings = state.settings_or_default();
     let saved = state.window_or_default();
-    if edge && settings.invoke.edge_dock.enabled {
+    if source == "edge" && settings.invoke.edge_dock.enabled {
         if let Some((x, y)) = edge_point(app, &settings.invoke.edge_dock.edge, &settings.invoke.edge_dock.monitor) {
             let _ = window.set_position(PhysicalPosition::new(x, y));
             return;
         }
     }
-    match settings.panel.position_mode.as_str() {
+    let mode = position_mode_for_source(&settings, source);
+    match mode.as_str() {
         "remember" => {
             if let (Some(x), Some(y)) = (saved.panel.x, saved.panel.y) {
                 let _ = window.set_position(PhysicalPosition::new(x, y));
@@ -406,8 +430,26 @@ fn place_panel(app: &AppHandle, edge: bool) {
             }
             center_panel(app);
         }
-        "cursor" => position_near_cursor(app),
+        "cursor" => position_near_cursor(app, &settings.panel.cursor_anchor, &settings.panel.page_nav),
         _ => center_panel(app),
+    }
+}
+
+/// 快捷键用 hotkey 配置；鼠标中键/悬浮球/托盘用 mouse；其余默认居中偏好跟鼠标
+fn position_mode_for_source(settings: &crate::model::SettingsFile, source: &str) -> String {
+    match source {
+        "hotkey" => settings.panel.hotkey_position_mode.clone(),
+        "middle" | "floater" | "tray" => settings.panel.mouse_position_mode.clone(),
+        _ => {
+            // startup / command / instance 等：优先记住位置，否则居中
+            if settings.panel.mouse_position_mode == "remember"
+                || settings.panel.hotkey_position_mode == "remember"
+            {
+                "remember".into()
+            } else {
+                "center".into()
+            }
+        }
     }
 }
 
@@ -423,17 +465,36 @@ fn center_panel(app: &AppHandle) {
     let _ = window.set_position(PhysicalPosition::new(x as f64, y as f64));
 }
 
-fn position_near_cursor(app: &AppHandle) {
+fn position_near_cursor(app: &AppHandle, anchor: &str, page_nav: &str) {
     let Some(window) = app.get_webview_window("panel") else { return };
     let (cx, cy) = cursor_xy().unwrap_or((200, 200));
     let outer = window.outer_size().unwrap_or(tauri::PhysicalSize::new(720, 520));
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let w = outer.width as f64;
+    let h = outer.height as f64;
+    // 顶栏约 48px；顶/底标签约 40px；侧栏约 120px
+    let topbar = 48.0 * scale;
+    let tab_h = 40.0 * scale;
+    let side_w = 120.0 * scale;
+    let (mut x, mut y) = match anchor {
+        // 光标在面板上：第一行（顶栏）水平居中；兼容旧值 topRight
+        "topRow" | "topRight" => (cx as f64 - w * 0.5, cy as f64 - topbar * 0.5),
+        // 光标落在页面/分类导航条上
+        "categoryBar" => match page_nav {
+            "sidebar" => (cx as f64 - side_w * 0.5, cy as f64 - h * 0.5),
+            "right" => (cx as f64 - (w - side_w * 0.5), cy as f64 - h * 0.5),
+            "bottom" => (cx as f64 - w * 0.5, cy as f64 - (h - tab_h * 0.5)),
+            _ => (cx as f64 - w * 0.5, cy as f64 - (topbar + tab_h * 0.5)),
+        },
+        // 光标为面板中心
+        _ => (cx as f64 - w * 0.5, cy as f64 - h * 0.5),
+    };
     let monitor = cursor_monitor(app).or_else(|| app.primary_monitor().ok().flatten());
-    let (mut x, mut y) = (cx as f64 + 12.0, cy as f64 + 12.0);
     if let Some(monitor) = monitor {
         let pos = monitor.position();
         let size = monitor.size();
-        let max_x = pos.x as f64 + size.width as f64 - outer.width as f64 - 8.0;
-        let max_y = pos.y as f64 + size.height as f64 - outer.height as f64 - 8.0;
+        let max_x = pos.x as f64 + size.width as f64 - w - 8.0;
+        let max_y = pos.y as f64 + size.height as f64 - h - 8.0;
         x = x.clamp(pos.x as f64 + 8.0, max_x.max(pos.x as f64));
         y = y.clamp(pos.y as f64 + 8.0, max_y.max(pos.y as f64));
     }
@@ -724,19 +785,23 @@ fn maybe_blur_hide(app: &AppHandle) {
 
 fn remember_size(app: &AppHandle, width: u32, height: u32) {
     let state = app.state::<DeskState>();
-    if state.window_locked.load(Ordering::SeqCst) {
+    if state.window_locked.load(Ordering::SeqCst) || state.geom_suspend.load(Ordering::SeqCst) {
         return;
     }
     let Some(window) = app.get_webview_window("panel") else { return };
     let scale = window.scale_factor().unwrap_or(1.0);
-    let logical_w = width as f64 / scale;
-    let logical_h = height as f64 / scale;
+    // Resized 给的是客户区物理像素；与 create_panel / set_size 的 inner 口径一致
+    let logical_w = ((width as f64 / scale) * 10.0).round() / 10.0;
+    let logical_h = ((height as f64 / scale) * 10.0).round() / 10.0;
     if logical_w < 420.0 || logical_h < 320.0 {
         return;
     }
     let mut file = state.window_or_default();
-    file.panel.width = logical_w;
-    file.panel.height = logical_h;
+    if (file.panel.width - logical_w).abs() < 0.5 && (file.panel.height - logical_h).abs() < 0.5 {
+        return;
+    }
+    file.panel.width = logical_w.clamp(420.0, 4000.0);
+    file.panel.height = logical_h.clamp(320.0, 3000.0);
     if store::save_window(&state.paths, &file).is_ok() {
         *state.window_file.lock().unwrap() = Some(file);
     }
@@ -744,10 +809,11 @@ fn remember_size(app: &AppHandle, width: u32, height: u32) {
 
 fn remember_position(app: &AppHandle, x: f64, y: f64) {
     let state = app.state::<DeskState>();
-    if state.window_locked.load(Ordering::SeqCst) {
+    if state.window_locked.load(Ordering::SeqCst) || state.geom_suspend.load(Ordering::SeqCst) {
         return;
     }
-    if state.settings_or_default().panel.position_mode != "remember" {
+    let panel = &state.settings_or_default().panel;
+    if panel.mouse_position_mode != "remember" && panel.hotkey_position_mode != "remember" {
         return;
     }
     let mut file = state.window_or_default();
@@ -780,9 +846,14 @@ fn handle_drop(app: &AppHandle, drop: &tauri::DragDropEvent) {
 }
 
 pub fn adopt_window_size(app: &AppHandle, file: &WindowFile) {
-    if let Some(window) = app.get_webview_window("panel") {
-        let _ = window.set_size(LogicalSize::new(file.panel.width, file.panel.height));
-    }
+    let Some(window) = app.get_webview_window("panel") else { return };
+    let state = app.state::<DeskState>();
+    let width = file.panel.width.clamp(420.0, 4000.0);
+    let height = file.panel.height.clamp(320.0, 3000.0);
+    // 程序化套尺寸时不要回写，否则会把临时几何锁进配置
+    let was = state.geom_suspend.swap(true, Ordering::SeqCst);
+    let _ = window.set_size(LogicalSize::new(width, height));
+    state.geom_suspend.store(was, Ordering::SeqCst);
 }
 
 fn refresh_tray(app: &AppHandle) {

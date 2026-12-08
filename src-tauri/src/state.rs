@@ -35,6 +35,8 @@ pub struct DeskState {
     pub settings_locked: AtomicBool,
     pub window_locked: AtomicBool,
     pub blur_suspend: AtomicBool,
+    /// 程序化改尺寸/位置时挂起，避免皮肤坞等临时几何写进 window.json
+    pub geom_suspend: AtomicBool,
     pub panel_pinned: AtomicBool,
     pub hotkeys: Mutex<HashMap<String, HotAction>>,
     /// 插件 Shortcut::id → 动作，避免字符串格式不一致导致呼出失灵

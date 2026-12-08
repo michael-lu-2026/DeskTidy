@@ -308,5 +308,14 @@
   "添加到分类": "Kategoriye ekle",
   "{names} 等 {count} 项": "{names} … ({count} öğe)",
   "按下组合键即录入，最多 Ctrl+Alt+Shift+Win+主键。": "Kaydetmek için tuş kombinasyonuna basın; en fazla Ctrl+Alt+Shift+Win+tuş.",
-  "当前：{hotkey}": "Geçerli: {hotkey}"
+  "当前：{hotkey}": "Geçerli: {hotkey}",
+  "液态着色": "Sıvı cam tonu",
+  "叠一层半透明纯色，用来改液态玻璃的色调；选「无着色」恢复原样。": "Sıvı cam tonunu değiştirmek için yarı saydam bir renk ekleyin. “Renksiz” ile sıfırlayın.",
+  "无着色": "Renksiz",
+  "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Yoğunluğu ayarlayın, düz bir ton ekleyin veya camın arkasına görsel koyun.",
+  "透明度": "Opaklık",
+  "图标名称": "Simge adı",
+  "单行": "Tek satır",
+  "多行": "Çok satır",
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Tek satır adı kısaltır; simgenin üzerine gelince tam ad başlık çubuğunda görünür. Çok satır yine en fazla iki satırdır."
 }

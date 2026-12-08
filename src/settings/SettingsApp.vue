@@ -3,13 +3,14 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { api } from "@/ipc/client";
+import { api, assetUrl } from "@/ipc/client";
 import { bindSync, bootStores } from "@/boot";
 import { useSkin } from "@/composables/useSkin";
 import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
 import { LANGUAGES, useI18n } from "@/shared/i18n";
 import { captureHotkeyEvent } from "@/shared/hotkeyCapture";
-import type { Category, Page, Settings } from "@/shared/types";
+import { browserMark } from "@/shared/browserMarks";
+import type { BrowserInfo, Category, Page, Settings } from "@/shared/types";
 
 useSkin();
 const { t } = useI18n();
@@ -53,12 +54,33 @@ async function finishRenameCategory(cat: Category) {
   editingCatId.value = null;
   if (next && next !== cat.name) await renameCategory(cat.id, next);
 }
-const version = ref("1.0.1");
+const version = ref("1.0.2");
 const hotkeyError = ref("");
+const searchHotkeyError = ref("");
 const backups = ref<string[]>([]);
+const browsers = ref<BrowserInfo[]>([]);
 const importMode = ref<"replace" | "merge">("replace");
 const importSettings = ref(true);
 const importPath = ref("");
+
+const selectedBrowserId = computed(() => settings.value?.search.browser || "system");
+const selectedBrowserName = computed(() => {
+  const hit = browsers.value.find((b) => b.id === selectedBrowserId.value);
+  return hit?.name || "系统默认";
+});
+
+function browserIconSrc(browser: BrowserInfo) {
+  // 已安装优先用 exe 图标；未安装用品牌 SVG，避免只显示字母
+  if (browser.installed && browser.iconPath) return assetUrl(browser.iconPath);
+  return browserMark(browser.id);
+}
+
+function selectBrowser(browser: BrowserInfo) {
+  if (!browser.installed) return;
+  void change((s) => {
+    s.search.browser = browser.id;
+  });
+}
 
 const settings = computed(() => store.settings);
 const pages = computed(() => dataStore.pages);
@@ -79,8 +101,16 @@ onMounted(async () => {
     if (!event.payload || event.payload === "appearance") return;
     pane.value = event.payload;
   });
-  version.value = await getVersion().catch(() => "1.0.1");
+  version.value = await getVersion().catch(() => "1.0.2");
   backups.value = await api.backups().catch(() => []);
+  browsers.value = await api.listBrowsers().catch(() => []);
+  const current = settings.value?.search.browser || "system";
+  const curInfo = browsers.value.find((b) => b.id === current);
+  if (curInfo && !curInfo.installed) {
+    await change((s) => {
+      s.search.browser = "system";
+    });
+  }
 });
 
 async function change(recipe: (draft: Settings) => void) {
@@ -118,6 +148,26 @@ async function saveHotkey(accelerator: string) {
     hotkeyError.value = "";
   } catch (error) {
     hotkeyError.value = String(error);
+  }
+}
+
+function captureSearchHotkey(event: KeyboardEvent) {
+  const result = captureHotkeyEvent(event);
+  if (!result.ok) {
+    if (result.reason) searchHotkeyError.value = result.reason;
+    return;
+  }
+  void saveSearchHotkey(result.accelerator);
+}
+
+async function saveSearchHotkey(accelerator: string) {
+  try {
+    await change((draft) => {
+      draft.general.searchHotkey = accelerator;
+    });
+    searchHotkeyError.value = "";
+  } catch (error) {
+    searchHotkeyError.value = String(error);
   }
 }
 
@@ -340,6 +390,10 @@ function resetEngines() {
           </div>
         </div>
         <div class="control">
+          <div class="copy"><strong>{{ t("鼠标滚轮轮询") }}</strong><span class="hint">{{ t("开启后，滚轮在当前面板循环选中图标，光标跟随选中项；只选中不打开，左键才打开。") }}</span></div>
+          <button class="switch" :class="{ on: !!settings.general.wheelSelect }" @click="change(s => { s.general.wheelSelect = !s.general.wheelSelect })"><i></i></button>
+        </div>
+        <div class="control">
           <div class="copy"><strong>{{ t("打开后隐藏面板") }}</strong><span class="hint">{{ t("启动项目后收回面板。") }}</span></div>
           <button class="switch" :class="{ on: settings.general.hidePanelAfterLaunch }" @click="change(s => { s.general.hidePanelAfterLaunch = !s.general.hidePanelAfterLaunch })"><i></i></button>
         </div>
@@ -356,13 +410,19 @@ function resetEngines() {
             <button :class="{ on: settings.panel.pageNav === 'bottom' }" @click="change(s => { s.panel.pageNav = 'bottom' })">{{ t("底部标签") }}</button>
           </div>
         </div>
-        <div class="control">
-          <div class="copy"><strong>{{ t("呼出后面板位置") }}</strong><span class="hint">{{ t("记住上次位置时，尺寸和坐标写入 window.json。") }}</span></div>
-          <div class="segment">
-            <button :class="{ on: settings.panel.positionMode === 'center' }" @click="change(s => { s.panel.positionMode = 'center' })">{{ t("屏幕居中") }}</button>
-            <button :class="{ on: settings.panel.positionMode === 'cursor' }" @click="change(s => { s.panel.positionMode = 'cursor' })">{{ t("鼠标附近") }}</button>
-            <button :class="{ on: settings.panel.positionMode === 'remember' }" @click="change(s => { s.panel.positionMode = 'remember' })">{{ t("记住上次位置") }}</button>
+        <div class="control hotkey-control">
+          <div class="copy-head">
+            <strong>{{ t("搜索栏快捷键") }}</strong>
+            <span class="hint">{{ t("面板打开时按下即可展开并聚焦搜索框，默认 Ctrl+F。") }}</span>
           </div>
+          <div class="hotkey-line">
+            <span class="hint">{{ t("当前：{hotkey}", { hotkey: settings.general.searchHotkey || 'Ctrl+F' }) }}</span>
+            <div class="row">
+              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureSearchHotkey" />
+              <button class="ghost" @click="saveSearchHotkey('Ctrl+F')">{{ t("恢复默认 Ctrl+F") }}</button>
+            </div>
+          </div>
+          <span v-if="searchHotkeyError" class="warn-text">{{ searchHotkeyError }}</span>
         </div>
       </section>
 
@@ -456,6 +516,34 @@ function resetEngines() {
           <span v-if="hotkeyError" class="warn-text">{{ hotkeyError }}</span>
         </div>
         <div class="control">
+          <div class="copy"><strong>{{ t("鼠标呼出后面板位置") }}</strong><span class="hint">{{ t("中键、悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。") }}</span></div>
+          <div class="segment">
+            <button :class="{ on: (settings.panel.mousePositionMode ?? 'center') === 'center' }" @click="change(s => { s.panel.mousePositionMode = 'center' })">{{ t("屏幕居中") }}</button>
+            <button :class="{ on: settings.panel.mousePositionMode === 'remember' }" @click="change(s => { s.panel.mousePositionMode = 'remember' })">{{ t("记住上次位置") }}</button>
+          </div>
+        </div>
+        <div class="control control-stack" :class="{ 'has-sub': settings.panel.hotkeyPositionMode === 'cursor' }">
+          <div class="control-main">
+            <div class="copy"><strong>{{ t("快捷键呼出后面板位置") }}</strong><span class="hint">{{ t("仅全局快捷键呼出时使用。选「鼠标附近」可再选光标相对面板的位置。") }}</span></div>
+            <div class="segment">
+              <button :class="{ on: (settings.panel.hotkeyPositionMode ?? 'center') === 'center' }" @click="change(s => { s.panel.hotkeyPositionMode = 'center' })">{{ t("屏幕居中") }}</button>
+              <button :class="{ on: settings.panel.hotkeyPositionMode === 'remember' }" @click="change(s => { s.panel.hotkeyPositionMode = 'remember' })">{{ t("记住上次位置") }}</button>
+              <button :class="{ on: settings.panel.hotkeyPositionMode === 'cursor' }" @click="change(s => { s.panel.hotkeyPositionMode = 'cursor'; if (!s.panel.cursorAnchor) s.panel.cursorAnchor = 'center' })">{{ t("鼠标附近") }}</button>
+            </div>
+          </div>
+          <div v-if="settings.panel.hotkeyPositionMode === 'cursor'" class="control-sub">
+            <div class="copy">
+              <strong>{{ t("光标相对面板") }}</strong>
+              <span class="hint">{{ t("光标落在面板的哪个位置。") }}</span>
+            </div>
+            <div class="segment segment-sub">
+              <button :class="{ on: (settings.panel.cursorAnchor ?? 'center') === 'center' }" @click="change(s => { s.panel.cursorAnchor = 'center' })">{{ t("光标为中心") }}</button>
+              <button :class="{ on: settings.panel.cursorAnchor === 'topRow' || (settings.panel.cursorAnchor as string) === 'topRight' }" @click="change(s => { s.panel.cursorAnchor = 'topRow' })">{{ t("光标在面板上") }}</button>
+              <button :class="{ on: settings.panel.cursorAnchor === 'categoryBar' }" @click="change(s => { s.panel.cursorAnchor = 'categoryBar' })">{{ t("光标在面板分类栏") }}</button>
+            </div>
+          </div>
+        </div>
+        <div class="control">
           <div class="copy"><strong>{{ t("点击托盘图标切换面板") }}</strong><span class="hint">{{ t("关闭时，单击托盘只显示面板。") }}</span></div>
           <button class="switch" :class="{ on: settings.invoke.trayClickToggle }" @click="change(s => { s.invoke.trayClickToggle = !s.invoke.trayClickToggle })"><i></i></button>
         </div>
@@ -486,10 +574,23 @@ function resetEngines() {
         </div>
         <div class="control">
           <div class="copy">
-            <strong>{{ t("鼠标中键呼出") }}</strong>
-            <span class="hint">{{ t("需要安装鼠标钩子，部分安全软件可能提示拦截。若你经常用中键做浏览器开新标签等操作，请保持关闭。") }}</span>
+            <strong>{{ t("鼠标中键") }}</strong>
+            <span class="hint">{{ t("需要安装鼠标钩子，部分安全软件可能提示拦截。「无操作」不接管中键；「打开父文件夹」按选中图标路径打开其所在文件夹。") }}</span>
           </div>
-          <button class="switch" :class="{ on: settings.invoke.middleClick.enabled }" @click="change(s => { s.invoke.middleClick.enabled = !s.invoke.middleClick.enabled })"><i></i></button>
+          <div class="segment">
+            <button
+              :class="{ on: (settings.invoke.middleClick.mode ?? (settings.invoke.middleClick.enabled ? 'panel' : 'off')) === 'off' }"
+              @click="change(s => { s.invoke.middleClick.mode = 'off'; s.invoke.middleClick.enabled = false })"
+            >{{ t("无操作") }}</button>
+            <button
+              :class="{ on: (settings.invoke.middleClick.mode ?? (settings.invoke.middleClick.enabled ? 'panel' : 'off')) === 'panel' }"
+              @click="change(s => { s.invoke.middleClick.mode = 'panel'; s.invoke.middleClick.enabled = true })"
+            >{{ t("呼出面板") }}</button>
+            <button
+              :class="{ on: settings.invoke.middleClick.mode === 'parentFolder' }"
+              @click="change(s => { s.invoke.middleClick.mode = 'parentFolder'; s.invoke.middleClick.enabled = true })"
+            >{{ t("打开父文件夹") }}</button>
+          </div>
         </div>
       </section>
 
@@ -498,6 +599,32 @@ function resetEngines() {
         <div class="control">
           <div class="copy"><strong>{{ t("拼音搜索") }}</strong><span class="hint">{{ t("可用全拼或首字母匹配中文名称。") }}</span></div>
           <button class="switch" :class="{ on: settings.search.pinyin }" @click="change(s => { s.search.pinyin = !s.search.pinyin })"><i></i></button>
+        </div>
+        <div class="block">
+          <h2>{{ t("打开搜索的浏览器") }}</h2>
+          <p class="hint">{{ t("用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。") }}</p>
+          <div class="browser-row" role="listbox" :aria-label="t('打开搜索的浏览器')">
+            <button
+              v-for="browser in browsers"
+              :key="browser.id"
+              type="button"
+              class="browser-icon-btn"
+              role="option"
+              :aria-selected="selectedBrowserId === browser.id"
+              :class="{
+                on: selectedBrowserId === browser.id,
+                disabled: !browser.installed,
+              }"
+              :disabled="!browser.installed"
+              :title="browser.installed ? t(browser.name) : t('{name}（未安装）', { name: t(browser.name) })"
+              @click="selectBrowser(browser)"
+            >
+              <img class="browser-icon" :src="browserIconSrc(browser)" alt="" />
+            </button>
+          </div>
+          <p class="hint browser-selected">
+            {{ t("当前：{name}", { name: t(selectedBrowserName) }) }}
+          </p>
         </div>
         <h2>{{ t("搜索引擎快捷方式") }}</h2>
         <div class="list" v-for="(engine, index) in settings.search.engines" :key="index">

@@ -1,5 +1,36 @@
 import type { CustomSkin, Settings } from "@/shared/types";
-import { isGlassTexture } from "@/styles/textures";
+import { isGlassTexture, resolveTextureId, type TextureId } from "@/styles/textures";
+
+/**
+ * 切换材质时整份初始化，避免液态/默认之间透明度、系统材质、着色叠在一起。
+ */
+export function bootstrapAppearanceForTexture(
+  appearance: Settings["appearance"],
+  next: TextureId | string,
+) {
+  const id = resolveTextureId(next);
+  appearance.texture = id;
+  appearance.glassTint = null;
+  if (id === "default") {
+    const preset = presetById(appearance.skinId);
+    appearance.opacity = preset?.opacity ?? 0.9;
+    appearance.material = preset?.material ?? "acrylic";
+    return;
+  }
+  if (id === "liquid") {
+    appearance.opacity = 0.72;
+    appearance.material = "none";
+    return;
+  }
+  if (id === "clear") {
+    appearance.opacity = 0.68;
+    appearance.material = "none";
+    return;
+  }
+  // frosted
+  appearance.opacity = 0.78;
+  appearance.material = "acrylic";
+}
 
 export interface Preset {
   id: string;
@@ -124,6 +155,20 @@ export const BG_SWATCHES = [
   { name: "象牙白", color: "#F5F5F7" },
   { name: "雾霾蓝", color: "#DCE6F2" },
   { name: "樱花粉", color: "#F5E1E8" },
+];
+
+/** 液态玻璃着色色票：含鲜明色，红色等可直接点；也可用自定义取色 */
+export const LIQUID_TINT_SWATCHES = [
+  { name: "朱红", color: "#E23B3B" },
+  { name: "珊瑚橙", color: "#E87A3A" },
+  { name: "琥珀黄", color: "#E0A15A" },
+  { name: "松绿", color: "#2F9E7A" },
+  { name: "雾蓝", color: "#3A7A9C" },
+  { name: "天蓝", color: "#4C8DFF" },
+  { name: "暮紫", color: "#7A5AF8" },
+  { name: "樱花粉", color: "#F5E1E8" },
+  { name: "象牙白", color: "#F5F5F7" },
+  { name: "深空灰", color: "#1E1E24" },
 ];
 
 /** 自定义图标像素的上下限，避免过小难点或过大挤爆布局 */
@@ -404,6 +449,15 @@ export function computeTokens(
     tokens["--panel-rgb"] = `${Math.round(panel.r)}, ${Math.round(panel.g)}, ${Math.round(panel.b)}`;
   } else {
     tokens["--panel-rgb"] = dark ? "28, 28, 32" : "250, 250, 252";
+  }
+  // 菜单 / 设置 / 皮肤坞：始终用不透明底，不跟面板透明度一起变「看不清」
+  if (panel) {
+    tokens["--bg-chrome"] = `rgba(${Math.round(panel.r)}, ${Math.round(panel.g)}, ${Math.round(panel.b)}, 0.96)`;
+  } else {
+    tokens["--bg-chrome"] = dark ? "rgba(28, 28, 32, 0.96)" : "rgba(250, 250, 252, 0.97)";
+  }
+  if (glass) {
+    tokens["--bg-chrome"] = tokens["--bg-panel"];
   }
   if (uiStyle === "flat") {
     // 扁平：去掉浮起阴影，直角硬边
