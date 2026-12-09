@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Khi tìm bằng :b / :g và các lối tắt khác, trang kết quả mở bằng trình duyệt đã chọn. Trình duyệt chưa cài hiện màu xám và không chọn được.",
   "{name}（未安装）": "{name} (chưa cài)",
   "当前：{name}": "Hiện tại: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Lót một lớp sương sáng, rồi phủ một tông màu trong suốt. Màu tùy chỉnh cho phép chọn màu bất kỳ (ví dụ đỏ). Chọn «Không tô màu» để trở lại như cũ."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Lót một lớp sương sáng, rồi phủ một tông màu trong suốt. Màu tùy chỉnh cho phép chọn màu bất kỳ (ví dụ đỏ). Chọn «Không tô màu» để trở lại như cũ.",
+  "没有拿到这个应用的信息": "Không lấy được thông tin ứng dụng này",
+  "面板轮询": "Chuyển bảng",
+  "图标轮询": "Chọn biểu tượng",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Không làm gì không chiếm con lăn. Chuyển bảng đổi bảng khởi chạy; Chọn biểu tượng chọn lần lượt trên bảng hiện tại và con trỏ theo—chỉ chọn, nhấp trái mới mở."
 }

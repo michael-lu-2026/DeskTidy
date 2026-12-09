@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Bij zoeken met :b / :g en andere opent de resultaatpagina in de gekozen browser. Niet-geïnstalleerde browsers zijn grijs en niet te kiezen.",
   "{name}（未安装）": "{name} (niet geïnstalleerd)",
   "当前：{name}": "Huidig: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Eerst een lichte nevel, daarna een doorschijnende tint. Met Aangepaste kleur kies je elke kleur (zoals rood). «Geen tint» herstelt het origineel."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Eerst een lichte nevel, daarna een doorschijnende tint. Met Aangepaste kleur kies je elke kleur (zoals rood). «Geen tint» herstelt het origineel.",
+  "没有拿到这个应用的信息": "Kon de gegevens van deze app niet ophalen",
+  "面板轮询": "Panelen wisselen",
+  "图标轮询": "Pictogrammen wisselen",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Niets doen laat het wiel met rust. Panelen wisselen wisselt startborden; Pictogrammen wisselen selecteert pictogrammen op het huidige paneel en volgt de aanwijzer—alleen selecteren, linksklik opent."
 }

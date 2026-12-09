@@ -24,6 +24,10 @@ fn default_launch_on() -> String {
 fn default_hotkey() -> String {
     "Alt+Space".into()
 }
+fn default_wheel_mode() -> String {
+    "off".into()
+}
+
 fn default_search_hotkey() -> String {
     "Ctrl+F".into()
 }
@@ -255,7 +259,10 @@ pub struct GeneralSettings {
     /// 面板内打开搜索栏，默认 Ctrl+F
     #[serde(default = "default_search_hotkey")]
     pub search_hotkey: String,
-    /// 滚轮在当前面板循环选中图标（只选中不打开）
+    /// 滚轮：off 无操作 / panel 切换面板 / icon 循环选中图标
+    #[serde(default = "default_wheel_mode")]
+    pub wheel_mode: String,
+    /// 兼容旧版开关；与 wheel_mode == icon 同步
     #[serde(default)]
     pub wheel_select: bool,
 }
@@ -500,6 +507,7 @@ impl Default for GeneralSettings {
             hide_panel_after_launch: true,
             hide_panel_on_blur: true,
             search_hotkey: default_search_hotkey(),
+            wheel_mode: default_wheel_mode(),
             wheel_select: false,
         }
     }

@@ -29,6 +29,8 @@ pub fn create_panel(app: &AppHandle, show: bool) -> Result<(), String> {
         .resizable(true)
         .shadow(true)
         .focused(false)
+        // wry 自带拖放只认文件路径，AppsFolder 会被标成禁止；改由 filedrop.rs 统一处理
+        .disable_drag_drop_handler()
         .build()
         .map_err(|e| format!("无法创建面板：{e}"))?;
     let app_handle = app.clone();
@@ -108,6 +110,7 @@ pub fn ensure_floater(app: &AppHandle) -> Result<(), String> {
         .resizable(false)
         .shadow(false)
         .visible(true)
+        .disable_drag_drop_handler()
         .build()
         .map_err(|e| e.to_string())?;
     place_floater(app, None, None);

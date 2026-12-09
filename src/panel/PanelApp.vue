@@ -10,7 +10,7 @@ import { useSkin } from "@/composables/useSkin";
 import { useI18n } from "@/shared/i18n";
 import { matchesName } from "@/composables/usePinyin";
 import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
-import { ACTION_LABELS, type Category, type Item, type MenuItemModel, type Page } from "@/shared/types";
+import { ACTION_LABELS, type AppEntry, type Category, type Item, type MenuItemModel, type Page } from "@/shared/types";
 import { iconLayoutMetrics, resolveIconGap, resolveIconPx } from "@/styles/skins";
 import { useTexture } from "@/composables/useTexture";
 import { captureHotkeyEvent, eventMatchesHotkey } from "@/shared/hotkeyCapture";
@@ -758,8 +758,10 @@ onMounted(async () => {
   await bindSync();
   if (disposed) return;
   const offs = await Promise.all([
-    listen<{ paths: string[]; x: number; y: number }>("drop:files", async (event) => {
-      const sig = event.payload.paths.join("|");
+    listen<{ paths: string[]; apps?: AppEntry[]; x: number; y: number }>("drop:files", async (event) => {
+      const paths = event.payload.paths ?? [];
+      const apps = event.payload.apps ?? [];
+      const sig = [...paths, ...apps.map((app) => app.aumid || app.name)].join("|");
       const now = Date.now();
       if (sig === lastDropSig && now - lastDropTime < 600) return;
       lastDropSig = sig;
@@ -772,7 +774,7 @@ onMounted(async () => {
         ui.toast(t("先添加一个启动板，再把快捷方式拖进来"));
         return;
       }
-      await addPaths(event.payload.paths, categoryId, dropAt);
+      await addDropped(paths, apps, categoryId, dropAt);
     }),
     listen<{ x: number; y: number }>("drop:hover", (event) => highlightDrop(event.payload.x, event.payload.y)),
     listen("drop:leave", () => clearDrop()),
@@ -983,19 +985,51 @@ async function placeDropped(items: Item[], categoryId: string, at: { col: number
 }
 
 async function addPaths(paths: string[], categoryId: string, at?: { col: number; row: number } | null) {
+  await addDropped(paths, [], categoryId, at);
+}
+
+async function addDropped(
+  paths: string[],
+  apps: AppEntry[],
+  categoryId: string,
+  at?: { col: number; row: number } | null,
+) {
+  if (!paths.length && !apps.length) return;
+  const cat = data.categoryOf(categoryId)?.category;
+  const canPlace = !!at && !!cat?.hidden && !folderBoard.value;
+  const wrap = canPlace && at ? Math.max(flowCols(), at.col + 1) : undefined;
+  let placeAt = canPlace ? at : null;
   try {
-    const result = await api.addPaths(paths, categoryId, false);
-    applyData(result.data);
-    let added = result.added;
-    if (result.failed.length) {
-      const dup = result.failed.filter((row) => row.reason.includes("已经"));
-      if (dup.length && confirm(`${dup.map((row) => row.reason).join("\n")}\n${t("仍然添加？")}`)) {
-        const again = await api.addPaths(dup.map((row) => row.path), categoryId, true);
-        applyData(again.data);
-        added = again.added;
-      } else ui.toast(result.failed[0].reason);
+    let latest = null as Awaited<ReturnType<typeof api.addPaths>>["data"] | null;
+    if (paths.length) {
+      const result = await api.addPaths(paths, categoryId, false, placeAt, wrap);
+      latest = result.data;
+      if (result.failed.length) {
+        const dup = result.failed.filter((row) => row.reason.includes("已经"));
+        if (dup.length && confirm(`${dup.map((row) => row.reason).join("\n")}\n${t("仍然添加？")}`)) {
+          const again = await api.addPaths(dup.map((row) => row.path), categoryId, true, placeAt, wrap);
+          latest = again.data;
+        } else if (!dup.length) {
+          ui.toast(result.failed[0].reason);
+        }
+      }
+      if (placeAt && result.added.length) {
+        let col = placeAt.col + result.added.length;
+        let row = placeAt.row;
+        const w = wrap ?? Math.max(flowCols(), placeAt.col + 1);
+        while (col >= w) {
+          col -= w;
+          row += 1;
+        }
+        placeAt = { col, row };
+      }
     }
-    if (at && added.length) await placeDropped(added, categoryId, at);
+    if (apps.length) {
+      const result = await api.addApps(apps, categoryId, placeAt, wrap);
+      latest = result.data;
+      if (result.failed.length) ui.toast(result.failed[0].reason);
+    }
+    if (latest) applyData(latest);
   } catch (error) {
     ui.toast(String(error));
   }
@@ -1407,18 +1441,30 @@ const moveTargets = computed(() => {
 });
 // 资源管理器右键「添加到 Tidy」：取走待添加的路径，弹出选择分类的对话框
 async function takeExplorerAdd() {
-  let paths: string[] = [];
+  let payload: { paths: string[]; apps: AppEntry[] } = { paths: [], apps: [] };
   try {
-    paths = await api.explorerAddTake();
+    payload = await api.explorerAddTake();
   } catch {
     return;
   }
-  if (!paths.length) return;
-  const existing = ui.dialog?.type === "explorer-add" ? (ui.dialog.paths as string[]) : [];
-  const merged = [...existing];
-  for (const path of paths) if (!merged.includes(path)) merged.push(path);
-  if (existing.length) ui.dialog = { ...ui.dialog, paths: merged };
-  else openDialog({ type: "explorer-add", paths: merged });
+  const paths = payload.paths ?? [];
+  const apps = payload.apps ?? [];
+  if (!paths.length && !apps.length) return;
+  const existingPaths = ui.dialog?.type === "explorer-add" ? (ui.dialog.paths as string[]) : [];
+  const existingApps = ui.dialog?.type === "explorer-add" ? ((ui.dialog.apps as AppEntry[]) ?? []) : [];
+  const mergedPaths = [...existingPaths];
+  for (const path of paths) if (!mergedPaths.includes(path)) mergedPaths.push(path);
+  const mergedApps = [...existingApps];
+  for (const app of apps) {
+    if (!mergedApps.some((row) => (row.aumid && row.aumid === app.aumid) || row.name === app.name)) {
+      mergedApps.push(app);
+    }
+  }
+  if (existingPaths.length || existingApps.length) {
+    ui.dialog = { ...ui.dialog, paths: mergedPaths, apps: mergedApps };
+  } else {
+    openDialog({ type: "explorer-add", paths: mergedPaths, apps: mergedApps });
+  }
 }
 
 function baseName(path: string) {
@@ -1428,8 +1474,10 @@ function baseName(path: string) {
 
 const explorerAddSummary = computed(() => {
   const paths = Array.isArray(ui.dialog?.paths) ? (ui.dialog!.paths as string[]) : [];
-  const names = paths.slice(0, 3).map(baseName).join(", ");
-  return paths.length > 3 ? t("{names} 等 {count} 项", { names, count: paths.length }) : names;
+  const apps = Array.isArray(ui.dialog?.apps) ? (ui.dialog!.apps as AppEntry[]) : [];
+  const names = [...paths.map(baseName), ...apps.map((app) => app.name)].slice(0, 3).join(", ");
+  const count = paths.length + apps.length;
+  return count > 3 ? t("{names} 等 {count} 项", { names, count }) : names;
 });
 
 const explorerAddTargets = computed(() => {
@@ -1445,9 +1493,10 @@ const explorerAddTargets = computed(() => {
 
 async function explorerAddTo(categoryId: string) {
   const paths = Array.isArray(ui.dialog?.paths) ? [...(ui.dialog!.paths as string[])] : [];
+  const apps = Array.isArray(ui.dialog?.apps) ? [...(ui.dialog!.apps as AppEntry[])] : [];
   closeDialog();
-  if (!paths.length) return;
-  await addPaths(paths, categoryId);
+  if (!paths.length && !apps.length) return;
+  await addDropped(paths, apps, categoryId);
 }
 
 async function moveItemTo(categoryId: string) {
@@ -1783,16 +1832,35 @@ function boardTilesByLayout() {
   return ordered;
 }
 
-/** 滚轮轮询：只切换选中，不打开；顺序跟屏幕布局走 */
+function wheelPollMode(): "off" | "panel" | "icon" {
+  const mode = settings.value?.general.wheelMode;
+  if (mode === "off" || mode === "panel" || mode === "icon") return mode;
+  return settings.value?.general.wheelSelect ? "icon" : "off";
+}
+
+/** 滚轮轮询：面板切换，或只切换选中不打开（顺序跟屏幕布局走） */
 function onBoardWheel(event: WheelEvent) {
-  if (!settings.value?.general.wheelSelect) return;
+  const mode = wheelPollMode();
+  if (mode === "off") return;
   if (ui.dialog || ui.menu || ui.mirror || searchShown.value || appearanceDockOpen.value) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest("input, textarea, .search-drawer, .menu, .dialog-mask, .appearance-dock")) return;
-  const tiles = boardTilesByLayout();
-  if (!tiles.length) return;
   const delta = event.deltaY !== 0 ? event.deltaY : event.deltaX;
   if (delta === 0) return;
+
+  if (mode === "panel") {
+    const ids = data.pages.map((item) => item.id);
+    if (ids.length <= 1) return;
+    event.preventDefault();
+    const index = Math.max(0, ids.indexOf(ui.currentPageId));
+    const next = delta > 0 ? (index + 1) % ids.length : (index - 1 + ids.length) % ids.length;
+    const pageId = ids[next];
+    if (pageId) selectPage(pageId);
+    return;
+  }
+
+  const tiles = boardTilesByLayout();
+  if (!tiles.length) return;
   event.preventDefault();
   let idx = tiles.findIndex((tile) => tile.id === ui.selectedId);
   if (idx < 0) idx = delta > 0 ? -1 : 0;

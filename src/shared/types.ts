@@ -92,7 +92,9 @@ export interface Settings {
     hidePanelOnBlur: boolean;
     /** 面板内打开搜索栏，默认 Ctrl+F */
     searchHotkey: string;
-    /** 滚轮循环选中图标（只选中不打开） */
+    /** 滚轮：off 无操作 / panel 切换面板 / icon 循环选中图标 */
+    wheelMode?: "off" | "panel" | "icon";
+    /** @deprecated 兼容旧配置；等同 wheelMode === "icon" */
     wheelSelect?: boolean;
   };
   invoke: {

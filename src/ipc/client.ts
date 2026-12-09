@@ -30,10 +30,24 @@ export const api = {
   placeCategory: (id: string, x: number, y: number) => invoke<AppData>("category_place", { id, x, y }),
   reorderCategories: (pageId: string, ids: string[]) => invoke<AppData>("category_reorder", { pageId, ids }),
   setCollapsed: (id: string, collapsed: boolean) => invoke<AppData>("category_set_collapsed", { id, collapsed }),
-  addPaths: (paths: string[], categoryId: string, force = false) =>
-    invoke<AddPayload>("item_add_paths", { paths, categoryId, force }),
+  addPaths: (paths: string[], categoryId: string, force = false, at?: { col: number; row: number } | null, wrap?: number) =>
+    invoke<AddPayload>("item_add_paths", {
+      paths,
+      categoryId,
+      force,
+      gridCol: at?.col ?? null,
+      gridRow: at?.row ?? null,
+      gridWrap: wrap ?? null,
+    }),
   addUrl: (url: string, categoryId: string, name?: string) => invoke<AddPayload>("item_add_url", { url, name, categoryId }),
-  addApps: (apps: AppEntry[], categoryId: string) => invoke<AddPayload>("item_add_apps", { apps, categoryId }),
+  addApps: (apps: AppEntry[], categoryId: string, at?: { col: number; row: number } | null, wrap?: number) =>
+    invoke<AddPayload>("item_add_apps", {
+      apps,
+      categoryId,
+      gridCol: at?.col ?? null,
+      gridRow: at?.row ?? null,
+      gridWrap: wrap ?? null,
+    }),
   addActions: (actionIds: string[], categoryId: string) =>
     invoke<AddPayload>("item_add_system_action", { actionIds, categoryId }),
   addMirror: (path: string, categoryId: string) => invoke<AddPayload>("item_add_folder_mirror", { path, categoryId }),
@@ -94,7 +108,7 @@ export const api = {
   setHotkey: (payload: { action?: string; itemId?: string; accelerator?: string | null }) =>
     invoke<void>("hotkey_set", payload),
   setAutostart: (enabled: boolean) => invoke<void>("autostart_set", { enabled }),
-  explorerAddTake: () => invoke<string[]>("explorer_add_take"),
+  explorerAddTake: () => invoke<{ paths: string[]; apps: AppEntry[] }>("explorer_add_take"),
   setDesktopIcons: (hidden: boolean) => invoke<string>("desktop_icons_set", { hidden }),
   restoreDesktopIcons: () => invoke<string>("desktop_icons_restore"),
   exportData: (path: string) => invoke<void>("data_export", { path }),

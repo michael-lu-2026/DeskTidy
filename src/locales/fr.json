@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Avec :b / :g et les autres recherches, la page de résultats s’ouvre dans le navigateur choisi. Les navigateurs non installés sont grisés et indisponibles.",
   "{name}（未安装）": "{name} (non installé)",
   "当前：{name}": "Actuel : {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Un voile clair, puis une teinte translucide. La couleur personnalisée permet n’importe quelle couleur (comme le rouge). « Sans teinte » rétablit l’original."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Un voile clair, puis une teinte translucide. La couleur personnalisée permet n’importe quelle couleur (comme le rouge). « Sans teinte » rétablit l’original.",
+  "没有拿到这个应用的信息": "Impossible de récupérer les informations de cette application",
+  "面板轮询": "Cycle des panneaux",
+  "图标轮询": "Cycle des icônes",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Aucune action laisse la molette libre. Cycle des panneaux change de tableau; Cycle des icônes sélectionne les icônes du panneau et suit le curseur—sélection seule, clic gauche pour ouvrir."
 }

@@ -287,6 +287,8 @@ fn parse_settings(text: &str) -> Result<SettingsFile, ParseFail> {
         .map(|m| m.get("mode").is_none())
         .unwrap_or(false);
     migrate_middle_click(&mut settings, legacy_middle);
+    let legacy_wheel = !text.contains("wheelMode");
+    migrate_wheel_mode(&mut settings, legacy_wheel);
     Ok(settings)
 }
 
@@ -299,6 +301,14 @@ fn migrate_middle_click(settings: &mut SettingsFile, from_legacy_toggle: bool) {
         m.mode = if m.enabled { "panel".into() } else { "off".into() };
     }
     m.enabled = m.mode != "off";
+}
+
+fn migrate_wheel_mode(settings: &mut SettingsFile, from_legacy_toggle: bool) {
+    let g = &mut settings.general;
+    if from_legacy_toggle || !matches!(g.wheel_mode.as_str(), "off" | "panel" | "icon") {
+        g.wheel_mode = if g.wheel_select { "icon".into() } else { "off".into() };
+    }
+    g.wheel_select = g.wheel_mode == "icon";
 }
 
 /// 旧版单一 positionMode → 鼠标/快捷键两套；鼠标侧不允许 cursor

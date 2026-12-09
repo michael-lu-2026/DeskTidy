@@ -620,13 +620,74 @@ fn render_icon(source: &IconSource, size: u32) -> Option<Vec<u8>> {
         }
     }
     if let Some(aumid) = &source.aumid {
-        let parsing = format!("shell:AppsFolder\\{aumid}");
-        if let Some(bytes) = extract_path_icon(&parsing, 0, size) {
+        if let Some(bytes) = extract_aumid_icon(aumid, size) {
             return Some(bytes);
         }
     }
     let path = source.path.as_deref()?;
     extract_path_icon(path, source.index, size)
+}
+
+/// AppsFolder / AUMID：用 IShellItemImageFactory 取真实图标（SHGetFileInfo 对虚拟项经常只给白文件图标）
+#[cfg(windows)]
+fn extract_aumid_icon(aumid: &str, size: u32) -> Option<Vec<u8>> {
+    let parsing = format!("shell:AppsFolder\\{aumid}");
+    extract_shell_parsing_icon(&parsing, size)
+        .or_else(|| extract_shell_parsing_icon(aumid, size))
+        .or_else(|| extract_path_icon(&parsing, 0, size))
+}
+
+#[cfg(not(windows))]
+fn extract_aumid_icon(_aumid: &str, _size: u32) -> Option<Vec<u8>> {
+    None
+}
+
+#[cfg(windows)]
+fn extract_shell_parsing_icon(parsing: &str, size: u32) -> Option<Vec<u8>> {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName};
+    ensure_com();
+    let path_w = wide(parsing);
+    let item: IShellItem = unsafe { SHCreateItemFromParsingName(PCWSTR(path_w.as_ptr()), None) }.ok()?;
+    extract_shell_item_image(&item, size)
+}
+
+/// 从已有 IShellItem 取图标（拖放 AppsFolder 项时最准）
+#[cfg(windows)]
+pub fn extract_shell_item_image(item: &windows::Win32::UI::Shell::IShellItem, size: u32) -> Option<Vec<u8>> {
+    use windows::core::Interface;
+    use windows::Win32::Foundation::SIZE;
+    use windows::Win32::Graphics::Gdi::DeleteObject;
+    use windows::Win32::UI::Shell::{
+        IShellItemImageFactory, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SIIGBF_RESIZETOFIT,
+    };
+    ensure_com();
+    let factory: IShellItemImageFactory = item.cast().ok()?;
+    let side = size.max(16) as i32;
+    let hbmp = unsafe {
+        factory.GetImage(
+            SIZE { cx: side, cy: side },
+            SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK | SIIGBF_ICONONLY,
+        )
+    }
+    .ok()?;
+    let png = unsafe { hbitmap_to_png(hbmp, size) };
+    unsafe {
+        let _ = DeleteObject(hbmp.into());
+    }
+    png
+}
+
+/// 把拖放时截到的图标 PNG 落到 icons 目录，返回可供 custom_icon 使用的绝对路径
+pub fn store_drop_icon(paths: &Paths, bytes: &[u8]) -> Option<String> {
+    if bytes.is_empty() {
+        return None;
+    }
+    let key = hash_key(&["drop-icon", &hex_prefix(bytes)]);
+    let dest = paths.icons().join(format!("{key}.png"));
+    fs::create_dir_all(paths.icons()).ok()?;
+    fs::write(&dest, bytes).ok()?;
+    Some(dest.to_string_lossy().to_string())
 }
 
 pub fn favicon_png(url: &str) -> Option<Vec<u8>> {
@@ -1309,6 +1370,65 @@ unsafe fn hicon_to_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON, siz
     let image = image::RgbaImage::from_raw(size, size, rgba)?;
     let mut png = Vec::new();
     image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some(png)
+}
+
+#[cfg(windows)]
+unsafe fn hbitmap_to_png(hbmp: windows::Win32::Graphics::Gdi::HBITMAP, size: u32) -> Option<Vec<u8>> {
+    use std::mem::{size_of, zeroed};
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, DeleteDC, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
+    };
+    let mut bmp: BITMAP = zeroed();
+    if GetObjectW(HGDIOBJ(hbmp.0), size_of::<BITMAP>() as i32, Some(&mut bmp as *mut _ as *mut _)) == 0 {
+        return None;
+    }
+    let src_w = bmp.bmWidth.max(1);
+    let src_h = bmp.bmHeight.abs().max(1);
+    let hdc = GetDC(None);
+    let mem = CreateCompatibleDC(Some(hdc));
+    if mem.is_invalid() {
+        ReleaseDC(None, hdc);
+        return None;
+    }
+    let mut info = BITMAPINFO::default();
+    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+    info.bmiHeader.biWidth = src_w;
+    info.bmiHeader.biHeight = -src_h;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB.0;
+    let mut pixels = vec![0u8; (src_w * src_h * 4) as usize];
+    let rows = GetDIBits(
+        mem,
+        hbmp,
+        0,
+        src_h as u32,
+        Some(pixels.as_mut_ptr() as *mut _),
+        &mut info,
+        DIB_RGB_COLORS,
+    );
+    let _ = DeleteDC(mem);
+    ReleaseDC(None, hdc);
+    if rows == 0 {
+        return None;
+    }
+    let mut rgba = vec![0u8; pixels.len()];
+    let mut i = 0;
+    while i + 3 < pixels.len() {
+        rgba[i] = pixels[i + 2];
+        rgba[i + 1] = pixels[i + 1];
+        rgba[i + 2] = pixels[i];
+        rgba[i + 3] = if pixels[i + 3] == 0 { 255 } else { pixels[i + 3] };
+        i += 4;
+    }
+    let src = image::RgbaImage::from_raw(src_w as u32, src_h as u32, rgba)?;
+    let resized = image::imageops::resize(&src, size, size, image::imageops::FilterType::Lanczos3);
+    let mut png = Vec::new();
+    resized
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .ok()?;
     Some(png)
 }
 

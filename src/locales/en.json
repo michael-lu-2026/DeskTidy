@@ -251,7 +251,7 @@
   "同时使用导入包里的设置": "Also apply settings from the imported package",
   "导入": "Import",
   "点击呼出 DeskTidy，拖动可移动位置": "Click to show DeskTidy, drag to move",
-  "雾蓝": "Mist Blue",
+  "雾蓝": "Mist blue",
   "午夜": "Midnight",
   "琥珀": "Amber",
   "微软雅黑": "Microsoft YaHei",
@@ -347,7 +347,6 @@
   "珊瑚橙": "Coral",
   "琥珀黄": "Amber",
   "松绿": "Pine",
-  "雾蓝": "Mist blue",
   "天蓝": "Sky blue",
   "暮紫": "Dusk purple",
   "可调浓淡，叠一层纯色改色调，也可垫一张图片背景。": "Adjust strength, overlay a solid tint, or add an image behind the glass.",
@@ -355,5 +354,9 @@
   "图标名称": "Icon name",
   "单行": "Single line",
   "多行": "Multi-line",
-  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Single line truncates the name; hover an icon to see the full name in the title bar. Multi-line still wraps up to two lines."
+  "单行时名称截断显示，鼠标移到图标上会在标题栏显示全名；多行与现在一样最多两行。": "Single line truncates the name; hover an icon to see the full name in the title bar. Multi-line still wraps up to two lines.",
+  "没有拿到这个应用的信息": "Could not read this app",
+  "面板轮询": "Panel Cycle",
+  "图标轮询": "Icon Cycle",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Do Nothing leaves the wheel alone. Panel Cycle switches launch boards; Icon Cycle selects icons in the current board and follows the cursor—select only, left-click opens."
 }

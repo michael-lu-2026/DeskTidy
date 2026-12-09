@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Con :b / :g y otras búsquedas, la página de resultados se abre en el navegador elegido. Los no instalados aparecen en gris y no se pueden elegir.",
   "{name}（未安装）": "{name} (no instalado)",
   "当前：{name}": "Actual: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Primero una neblina clara y luego un tinte translúcido. Con Color personalizado puede elegir cualquier color (por ejemplo, rojo). «Sin tinte» restaura el original."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Primero una neblina clara y luego un tinte translúcido. Con Color personalizado puede elegir cualquier color (por ejemplo, rojo). «Sin tinte» restaura el original.",
+  "没有拿到这个应用的信息": "No se pudo obtener la información de esta aplicación",
+  "面板轮询": "Ciclar paneles",
+  "图标轮询": "Ciclar iconos",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Sin acción no intercepta la rueda. Ciclar paneles cambia de tablero; Ciclar iconos selecciona iconos del panel actual y sigue el cursor: solo selecciona, el clic izquierdo abre."
 }

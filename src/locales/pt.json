@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Em pesquisas com :b / :g e outras, a página de resultados abre no navegador escolhido. Navegadores não instalados ficam acinzentados e indisponíveis.",
   "{name}（未安装）": "{name} (não instalado)",
   "当前：{name}": "Atual: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Primeiro uma névoa clara, depois um tom translúcido. Cor personalizada permite qualquer cor (por exemplo, vermelho). «Sem tom» restaura o original."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Primeiro uma névoa clara, depois um tom translúcido. Cor personalizada permite qualquer cor (por exemplo, vermelho). «Sem tom» restaura o original.",
+  "没有拿到这个应用的信息": "Não foi possível obter as informações deste aplicativo",
+  "面板轮询": "Alternar painéis",
+  "图标轮询": "Alternar ícones",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Nenhuma ação não captura a roda. Alternar painéis muda o quadro; Alternar ícones seleciona ícones no painel atual e segue o cursor—só seleciona; clique esquerdo abre."
 }

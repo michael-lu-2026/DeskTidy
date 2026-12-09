@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { api } from "@/ipc/client";
 import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
+import { useI18n } from "@/shared/i18n";
 import type { AppData, Settings } from "@/shared/types";
 
 export async function bootStores() {
@@ -39,7 +40,10 @@ export async function bindSync() {
   await listen<string>("theme:changed", async (event) => {
     if (settings.system) settings.system = { ...settings.system, dark: event.payload === "dark" };
   });
-  await listen<{ message: string }>("toast", (event) => ui.toast(event.payload.message));
+  await listen<{ message: string }>("toast", (event) => {
+    const { t } = useI18n();
+    ui.toast(t(event.payload.message));
+  });
   await listen("panel:shown", () => {
     ui.query = "";
   });

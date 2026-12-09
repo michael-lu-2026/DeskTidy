@@ -347,18 +347,43 @@ pub fn category_set_collapsed(app: AppHandle, id: String, collapsed: bool) -> Re
 }
 
 #[tauri::command]
-pub fn item_add_paths(app: AppHandle, paths: Vec<String>, category_id: String, force: Option<bool>) -> Result<AddPayload, String> {
+pub fn item_add_paths(
+    app: AppHandle,
+    paths: Vec<String>,
+    category_id: String,
+    force: Option<bool>,
+    grid_col: Option<u32>,
+    grid_row: Option<u32>,
+    grid_wrap: Option<u32>,
+) -> Result<AddPayload, String> {
     let force = force.unwrap_or(false);
     let mut added = Vec::new();
     let mut failed = Vec::new();
     let mut ids = Vec::new();
+    let mut place_col = grid_col;
+    let mut place_row = grid_row;
+    let wrap = grid_wrap.unwrap_or_else(|| grid_col.map(|c| (c + 1).max(6)).unwrap_or(6)).max(1);
     let data = commit(&app, |data| {
         for path in &paths {
             match shell::classify_path(Path::new(path)) {
                 Ok(item) => match store::push_item(data, &category_id, item.clone(), force) {
                     Ok(()) => {
                         ids.push(item.id.clone());
-                        added.push(item);
+                        if let (Some(col), Some(row)) = (place_col, place_row) {
+                            let _ = assign_grid(data, &category_id, &item.id, col, row);
+                            let next_col = col + 1;
+                            if next_col >= wrap {
+                                place_col = Some(0);
+                                place_row = Some(row + 1);
+                            } else {
+                                place_col = Some(next_col);
+                            }
+                        }
+                        if let Some(stored) = store::find_item(data, &item.id).cloned() {
+                            added.push(stored);
+                        } else {
+                            added.push(item);
+                        }
                     }
                     Err(reason) => failed.push(FailRow { path: path.clone(), reason }),
                 },
@@ -397,10 +422,21 @@ pub fn item_add_url(app: AppHandle, url: String, name: Option<String>, category_
 }
 
 #[tauri::command]
-pub fn item_add_apps(app: AppHandle, apps: Vec<AppEntry>, category_id: String) -> Result<AddPayload, String> {
+pub fn item_add_apps(
+    app: AppHandle,
+    apps: Vec<AppEntry>,
+    category_id: String,
+    grid_col: Option<u32>,
+    grid_row: Option<u32>,
+    grid_wrap: Option<u32>,
+) -> Result<AddPayload, String> {
     let mut added = Vec::new();
     let mut failed = Vec::new();
     let mut ids = Vec::new();
+    let mut place_col = grid_col;
+    let mut place_row = grid_row;
+    let wrap = grid_wrap.unwrap_or_else(|| grid_col.map(|c| (c + 1).max(6)).unwrap_or(6)).max(1);
+    let icon_paths = app.state::<DeskState>().paths.clone();
     let data = commit(&app, |data| {
         for app_entry in &apps {
             let mut item = store::new_item(&app_entry.kind, &app_entry.name);
@@ -409,11 +445,37 @@ pub fn item_add_apps(app: AppHandle, apps: Vec<AppEntry>, category_id: String) -
             item.args = app_entry.args.clone();
             item.working_dir = app_entry.working_dir.clone();
             item.aumid = app_entry.aumid.clone();
-            item.icon_hint = app_entry.icon_hint.clone();
+            if let Some(hint) = app_entry.icon_hint.as_deref() {
+                let hint_path = Path::new(hint);
+                if hint_path.is_file() && hint.to_ascii_lowercase().ends_with(".png") {
+                    if let Ok(bytes) = std::fs::read(hint_path) {
+                        if let Some(stored) = shell::store_drop_icon(&icon_paths, &bytes) {
+                            item.custom_icon = Some(stored);
+                        }
+                    }
+                    let _ = std::fs::remove_file(hint_path);
+                } else {
+                    item.icon_hint = Some(hint.to_string());
+                }
+            }
             match store::push_item(data, &category_id, item.clone(), false) {
                 Ok(()) => {
                     ids.push(item.id.clone());
-                    added.push(item);
+                    if let (Some(col), Some(row)) = (place_col, place_row) {
+                        let _ = assign_grid(data, &category_id, &item.id, col, row);
+                        let next_col = col + 1;
+                        if next_col >= wrap {
+                            place_col = Some(0);
+                            place_row = Some(row + 1);
+                        } else {
+                            place_col = Some(next_col);
+                        }
+                    }
+                    if let Some(stored) = store::find_item(data, &item.id).cloned() {
+                        added.push(stored);
+                    } else {
+                        added.push(item);
+                    }
                 }
                 Err(reason) => failed.push(FailRow {
                     path: app_entry.name.clone(),
@@ -722,6 +784,23 @@ pub fn item_remove(app: AppHandle, ids: Vec<String>) -> Result<AppData, String> 
     Ok(data)
 }
 
+fn assign_grid(data: &mut AppData, category_id: &str, item_id: &str, col: u32, row: u32) -> Result<(), String> {
+    for page in &mut data.pages {
+        if let Some(cat) = page.categories.iter_mut().find(|c| c.id == category_id) {
+            materialize_grid(&mut cat.items);
+            make_room(&mut cat.items, item_id, col, row);
+            if let Some(item) = cat.items.iter_mut().find(|it| it.id == item_id) {
+                item.grid_col = Some(col);
+                item.grid_row = Some(row);
+                item.updated_at = crate::util::now_iso();
+                return Ok(());
+            }
+            return Err("找不到要落位的项目".into());
+        }
+    }
+    Err("找不到目标分类".into())
+}
+
 fn materialize_grid(items: &mut [crate::model::Item]) {
     let cols: u32 = 6;
     let mut used = std::collections::HashSet::new();
@@ -860,7 +939,7 @@ pub fn item_paste(app: AppHandle, category_id: String) -> Result<AddPayload, Str
         return item_add_url(app, text, None, category_id);
     }
     if Path::new(&text).exists() {
-        return item_add_paths(app, vec![text], category_id, Some(false));
+        return item_add_paths(app, vec![text], category_id, Some(false), None, None, None);
     }
     Err("剪贴板里不是文件路径或网址".into())
 }

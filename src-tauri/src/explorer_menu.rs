@@ -8,8 +8,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::shell::AppEntry;
 use crate::winctl;
 
 /// 普通文件（exe、文档等）
@@ -18,7 +20,23 @@ const VERB_KEY: &str = r"Software\Classes\*\shell\DeskTidy";
 /// 否则 Explorer 会把它解析成目标 exe，名字就变成 exe 的名字。
 const LNK_VERB_KEY: &str = r"Software\Classes\lnkfile\shell\DeskTidy";
 
-static PENDING: Mutex<Vec<String>> = Mutex::new(Vec::new());
+#[derive(Default)]
+struct PendingAdd {
+    paths: Vec<String>,
+    apps: Vec<AppEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExplorerAddPayload {
+    pub paths: Vec<String>,
+    pub apps: Vec<AppEntry>,
+}
+
+static PENDING: Mutex<PendingAdd> = Mutex::new(PendingAdd {
+    paths: Vec::new(),
+    apps: Vec::new(),
+});
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// 右键菜单上显示的文字，跟随界面语言和程序名称
@@ -137,14 +155,28 @@ pub fn paths_from_args(args: &[String]) -> Vec<String> {
 /// 收到右键菜单传来的路径。多选时 Explorer 会为每个文件各启动一次，
 /// 这里短暂合并后再一次性交给面板。
 pub fn enqueue(app: &AppHandle, paths: Vec<String>) {
-    if paths.is_empty() {
+    enqueue_drop(app, paths, Vec::new());
+}
+
+/// 悬浮球 / 右键菜单：合并路径与 AppsFolder 应用后呼出面板。
+pub fn enqueue_drop(app: &AppHandle, paths: Vec<String>, apps: Vec<AppEntry>) {
+    if paths.is_empty() && apps.is_empty() {
         return;
     }
     {
         let mut pending = PENDING.lock().unwrap();
         for path in paths {
-            if !pending.contains(&path) {
-                pending.push(path);
+            if !pending.paths.iter().any(|existing| existing.eq_ignore_ascii_case(&path)) {
+                pending.paths.push(path);
+            }
+        }
+        for app_entry in apps {
+            let duplicate = pending.apps.iter().any(|existing| match (&existing.aumid, &app_entry.aumid) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                _ => existing.name == app_entry.name,
+            });
+            if !duplicate {
+                pending.apps.push(app_entry);
             }
         }
     }
@@ -163,8 +195,12 @@ pub fn enqueue(app: &AppHandle, paths: Vec<String>) {
     });
 }
 
-/// 面板取走待添加的路径（取走即清空）
+/// 面板取走待添加的路径与应用（取走即清空）
 #[tauri::command]
-pub fn explorer_add_take() -> Vec<String> {
-    std::mem::take(&mut *PENDING.lock().unwrap())
+pub fn explorer_add_take() -> ExplorerAddPayload {
+    let pending = std::mem::take(&mut *PENDING.lock().unwrap());
+    ExplorerAddPayload {
+        paths: pending.paths,
+        apps: pending.apps,
+    }
 }

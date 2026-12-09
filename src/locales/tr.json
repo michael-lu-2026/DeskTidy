@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": ":b / :g ve benzeri aramalarda sonuç sayfası seçilen tarayıcıda açılır. Kurulu olmayan tarayıcılar gri ve seçilemez.",
   "{name}（未安装）": "{name} (yüklü değil)",
   "当前：{name}": "Geçerli: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Önce açık bir sis katmanı, sonra yarı saydam bir ton. Özel renk ile herhangi bir renk (örneğin kırmızı) seçilebilir. «Renksiz» özgün görünüme döner."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Önce açık bir sis katmanı, sonra yarı saydam bir ton. Özel renk ile herhangi bir renk (örneğin kırmızı) seçilebilir. «Renksiz» özgün görünüme döner.",
+  "没有拿到这个应用的信息": "Bu uygulamanın bilgileri alınamadı",
+  "面板轮询": "Panel döngüsü",
+  "图标轮询": "Simge döngüsü",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "İşlem yok tekerleği ele geçirmez. Panel döngüsü başlatma panellerini değiştirir; Simge döngüsü geçerli panelde simgeleri seçer ve imleci izler—yalnızca seçer, sol tık açar."
 }

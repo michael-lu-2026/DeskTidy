@@ -54,7 +54,7 @@ async function finishRenameCategory(cat: Category) {
   editingCatId.value = null;
   if (next && next !== cat.name) await renameCategory(cat.id, next);
 }
-const version = ref("1.0.4");
+const version = ref("1.0.5");
 const hotkeyError = ref("");
 const searchHotkeyError = ref("");
 const backups = ref<string[]>([]);
@@ -83,6 +83,11 @@ function selectBrowser(browser: BrowserInfo) {
 }
 
 const settings = computed(() => store.settings);
+const wheelMode = computed<"off" | "panel" | "icon">(() => {
+  const mode = settings.value?.general.wheelMode;
+  if (mode === "off" || mode === "panel" || mode === "icon") return mode;
+  return settings.value?.general.wheelSelect ? "icon" : "off";
+});
 const pages = computed(() => dataStore.pages);
 const activePage = computed(() => pages.value.find((p) => p.id === selectedPageId.value) ?? pages.value[0] ?? null);
 const panes = computed(() => [
@@ -101,7 +106,7 @@ onMounted(async () => {
     if (!event.payload || event.payload === "appearance") return;
     pane.value = event.payload;
   });
-  version.value = await getVersion().catch(() => "1.0.4");
+  version.value = await getVersion().catch(() => "1.0.5");
   backups.value = await api.backups().catch(() => []);
   browsers.value = await api.listBrowsers().catch(() => []);
   const current = settings.value?.search.browser || "system";
@@ -390,8 +395,24 @@ function resetEngines() {
           </div>
         </div>
         <div class="control">
-          <div class="copy"><strong>{{ t("鼠标滚轮轮询") }}</strong><span class="hint">{{ t("开启后，滚轮在当前面板循环选中图标，光标跟随选中项；只选中不打开，左键才打开。") }}</span></div>
-          <button class="switch" :class="{ on: !!settings.general.wheelSelect }" @click="change(s => { s.general.wheelSelect = !s.general.wheelSelect })"><i></i></button>
+          <div class="copy">
+            <strong>{{ t("鼠标滚轮轮询") }}</strong>
+            <span class="hint">{{ t("无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。") }}</span>
+          </div>
+          <div class="segment">
+            <button
+              :class="{ on: wheelMode === 'off' }"
+              @click="change(s => { s.general.wheelMode = 'off'; s.general.wheelSelect = false })"
+            >{{ t("无操作") }}</button>
+            <button
+              :class="{ on: wheelMode === 'panel' }"
+              @click="change(s => { s.general.wheelMode = 'panel'; s.general.wheelSelect = false })"
+            >{{ t("面板轮询") }}</button>
+            <button
+              :class="{ on: wheelMode === 'icon' }"
+              @click="change(s => { s.general.wheelMode = 'icon'; s.general.wheelSelect = true })"
+            >{{ t("图标轮询") }}</button>
+          </div>
         </div>
         <div class="control">
           <div class="copy"><strong>{{ t("打开后隐藏面板") }}</strong><span class="hint">{{ t("启动项目后收回面板。") }}</span></div>

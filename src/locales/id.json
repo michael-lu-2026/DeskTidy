@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Saat mencari dengan :b / :g dan lainnya, halaman hasil dibuka di peramban yang dipilih. Peramban yang belum terpasang berwarna abu-abu dan tidak dapat dipilih.",
   "{name}（未安装）": "{name} (belum terpasang)",
   "当前：{name}": "Saat ini: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Lapisi dulu kabut terang, lalu tint semi-transparan. Warna kustom memungkinkan warna apa pun (misalnya merah). Pilih «Tanpa warna» untuk kembali seperti semula."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Lapisi dulu kabut terang, lalu tint semi-transparan. Warna kustom memungkinkan warna apa pun (misalnya merah). Pilih «Tanpa warna» untuk kembali seperti semula.",
+  "没有拿到这个应用的信息": "Tidak bisa mendapatkan info aplikasi ini",
+  "面板轮询": "Ganti panel",
+  "图标轮询": "Pilih ikon",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Tidak ada tindakan tidak mengambil alih roda. Ganti panel mengganti papan peluncur; Pilih ikon memilih ikon di panel saat ini dan kursor mengikuti—hanya memilih, klik kiri membuka."
 }

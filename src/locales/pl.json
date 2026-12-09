@@ -342,5 +342,9 @@
   "用 :b / :g 等搜索时，用所选浏览器打开结果页。未安装的浏览器为灰色且不可选。": "Przy wyszukiwaniu :b / :g i innych strona wyników otwiera się w wybranej przeglądarce. Niezainstalowane przeglądarki są wyszarzone i niedostępne.",
   "{name}（未安装）": "{name} (niezainstalowana)",
   "当前：{name}": "Aktualnie: {name}",
-  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Najpierw jasna mgiełka, potem półprzezroczysta barwa. Kolor niestandardowy pozwala wybrać dowolny kolor (np. czerwony). „Bez barwy” przywraca oryginał."
+  "先垫一层浅色雾面，再叠半透明色调；也可点自定义选任意颜色（如红色）。选「无着色」恢复原样。": "Najpierw jasna mgiełka, potem półprzezroczysta barwa. Kolor niestandardowy pozwala wybrać dowolny kolor (np. czerwony). „Bez barwy” przywraca oryginał.",
+  "没有拿到这个应用的信息": "Nie udało się pobrać informacji o tej aplikacji",
+  "面板轮询": "Przełączanie paneli",
+  "图标轮询": "Przełączanie ikon",
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Bez działania nie przejmuje kółka. Przełączanie paneli zmienia tablice; Przełączanie ikon zaznacza ikony na bieżącym panelu i podąża za kursorem—tylko zaznaczenie, lewy przycisk otwiera."
 }
