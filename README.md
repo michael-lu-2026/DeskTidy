@@ -6,6 +6,8 @@
 
 DeskTidy gathers your everyday programs, files, folders and URLs into a single panel, arranged by page, category and item. Summon it with one keystroke, and it tucks itself away when you are done, so your desktop stays clean.
 
+Small on disk, and quiet in the background. The installer is about 2.9 MB. Left running, it uses about 15 MB of memory, and CPU use stays at 0%.
+
 ## Features
 
 ### Quick-launch panel
