@@ -400,6 +400,9 @@ pub struct AppearanceSettings {
 pub struct SearchSettings {
     #[serde(default = "default_true")]
     pub pinyin: bool,
+    /// 全局呼出搜索快捷键（留空不启用）
+    #[serde(default)]
+    pub hotkey: String,
     /// 搜索引擎打开所用浏览器：system / chrome / edge / firefox …
     #[serde(default = "default_search_browser")]
     pub browser: String,
@@ -590,6 +593,7 @@ impl Default for SearchSettings {
     fn default() -> Self {
         Self {
             pinyin: true,
+            hotkey: String::new(),
             browser: default_search_browser(),
             engines: vec![
                 SearchEngine {

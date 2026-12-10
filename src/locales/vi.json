@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Không lấy được thông tin ứng dụng này",
   "面板轮询": "Chuyển bảng",
   "图标轮询": "Chọn biểu tượng",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Không làm gì không chiếm con lăn. Chuyển bảng đổi bảng khởi chạy; Chọn biểu tượng chọn lần lượt trên bảng hiện tại và con trỏ theo—chỉ chọn, nhấp trái mới mở."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Không làm gì không chiếm con lăn. Chuyển bảng đổi bảng khởi chạy; Chọn biểu tượng chọn lần lượt trên bảng hiện tại và con trỏ theo—chỉ chọn, nhấp trái mới mở.",
+  "呼出搜索快捷键": "Phím tắt mở tìm kiếm",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Phím tắt toàn cục: nhấn ở bất kỳ đâu để hiện bảng và tập trung vào ô tìm kiếm. Để trống để tắt.",
+  "未设置": "Chưa đặt",
+  "清除": "Xóa"
 }

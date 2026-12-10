@@ -75,12 +75,16 @@ export function previewModifiers(event: KeyboardEvent): string {
   return parts.join("+");
 }
 
+/** 每个输入框的纯修饰键暂存状态：按下多个修饰键未按主键时，松开时录入 */
+const pendingMods = new WeakMap<EventTarget, { parts: string[]; dirty: boolean }>();
+
 export function captureHotkeyEvent(event: KeyboardEvent): HotkeyCaptureResult {
   event.preventDefault();
   event.stopPropagation();
 
   const code = event.code || "";
   const key = event.key || "";
+  const target = event.target;
 
   // Fn 在绝大多数笔记本上不会作为独立按键上报
   if (code === "Fn" || code === "FnLock" || key === "Fn" || key.toLowerCase() === "fn") {
@@ -90,8 +94,26 @@ export function captureHotkeyEvent(event: KeyboardEvent): HotkeyCaptureResult {
     };
   }
 
+  const modParts: string[] = [];
+  if (event.ctrlKey) modParts.push("Ctrl");
+  if (event.altKey) modParts.push("Alt");
+  if (event.shiftKey) modParts.push("Shift");
+  if (event.metaKey) modParts.push("Win");
+
   if (MODIFIER_CODES.has(code) || ["Control", "Shift", "Alt", "Meta"].includes(key)) {
-    return { ok: false, reason: "" }; // 仅修饰键，继续等主键
+    if (target) {
+      const prev = pendingMods.get(target);
+      if (!prev || !prev.dirty) {
+        const union = new Set<string>([...(prev?.parts ?? []), ...modParts]);
+        const ordered = ["Ctrl", "Alt", "Shift", "Win"].filter((m) => union.has(m));
+        pendingMods.set(target, { parts: ordered, dirty: false });
+      }
+    }
+    return { ok: false, reason: "" }; // 仅修饰键，松开时若 >=2 个修饰键则录入
+  }
+
+  if (target) {
+    pendingMods.set(target, { parts: [], dirty: true });
   }
 
   const main = keyFromCode(code, key);
@@ -102,15 +124,9 @@ export function captureHotkeyEvent(event: KeyboardEvent): HotkeyCaptureResult {
     return { ok: false, reason: "不能把 Esc 设为全局快捷键" };
   }
 
-  const parts: string[] = [];
-  if (event.ctrlKey) parts.push("Ctrl");
-  if (event.altKey) parts.push("Alt");
-  if (event.shiftKey) parts.push("Shift");
-  if (event.metaKey) parts.push("Win");
-  // 最多 4 个修饰 + 1 主键；上面四个布尔即上限
-  parts.push(main);
+  const parts = [...modParts, main];
 
-  const hasMod = event.ctrlKey || event.altKey || event.shiftKey || event.metaKey;
+  const hasMod = modParts.length > 0;
   const isFunction = /^F([1-9]|1[0-9]|2[0-4])$/.test(main);
   if (!hasMod && !isFunction) {
     return { ok: false, reason: "请至少包含 Ctrl、Alt、Shift 或 Win（功能键 F1–F24 可单独使用）" };
@@ -119,7 +135,26 @@ export function captureHotkeyEvent(event: KeyboardEvent): HotkeyCaptureResult {
   return { ok: true, accelerator: parts.join("+") };
 }
 
-/** 判断按键事件是否命中已保存的加速键（如 Ctrl+F） */
+/** 松开修饰键时：若期间按住过 >=2 个修饰键且未按其他主键，则录入纯修饰键组合（如 Ctrl+Alt） */
+export function captureHotkeyKeyup(event: KeyboardEvent): HotkeyCaptureResult | null {
+  const target = event.target;
+  if (!target) return null;
+  const state = pendingMods.get(target);
+  if (!state) return null;
+  const stillHeld = event.ctrlKey || event.altKey || event.shiftKey || event.metaKey;
+  if (!state.dirty && state.parts.length >= 2) {
+    const accel = state.parts.join("+");
+    pendingMods.set(target, { parts: [], dirty: true });
+    if (!stillHeld) pendingMods.delete(target);
+    return { ok: true, accelerator: accel };
+  }
+  if (!stillHeld) {
+    pendingMods.delete(target);
+  }
+  return null;
+}
+
+/** 判断按键事件是否命中已保存的加速键（如 Ctrl+F 或 Ctrl+Alt） */
 export function eventMatchesHotkey(event: KeyboardEvent, accelerator?: string | null): boolean {
   const raw = (accelerator ?? "").trim();
   if (!raw) return false;
@@ -132,11 +167,13 @@ export function eventMatchesHotkey(event: KeyboardEvent, accelerator?: string | 
   const main = parts.find(
     (p) => !/^(Ctrl|Alt|Shift|Win|Meta|Super|Cmd)$/i.test(p),
   );
-  if (!main) return false;
   if (!!event.ctrlKey !== wantCtrl) return false;
   if (!!event.altKey !== wantAlt) return false;
   if (!!event.shiftKey !== wantShift) return false;
   if (!!event.metaKey !== wantWin) return false;
+  if (!main) {
+    return MODIFIER_CODES.has(event.code || "");
+  }
   const fromCode = keyFromCode(event.code || "", event.key || "");
   const key = (fromCode || event.key || "").toUpperCase();
   return key === main.toUpperCase() || event.key.toUpperCase() === main.toUpperCase();

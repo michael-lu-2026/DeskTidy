@@ -358,5 +358,9 @@
   "没有拿到这个应用的信息": "Could not read this app",
   "面板轮询": "Panel Cycle",
   "图标轮询": "Icon Cycle",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Do Nothing leaves the wheel alone. Panel Cycle switches launch boards; Icon Cycle selects icons in the current board and follows the cursor—select only, left-click opens."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Do Nothing leaves the wheel alone. Panel Cycle switches launch boards; Icon Cycle selects icons in the current board and follows the cursor—select only, left-click opens.",
+  "呼出搜索快捷键": "Show Search Shortcut",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Global shortcut: press anywhere to open the panel and focus the search box. Leave blank to disable.",
+  "未设置": "Not set",
+  "清除": "Clear"
 }

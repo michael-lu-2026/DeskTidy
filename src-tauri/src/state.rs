@@ -10,6 +10,7 @@ use crate::store::Notice;
 #[derive(Clone)]
 pub enum HotAction {
     TogglePanel,
+    OpenSearch,
     Launch(String),
 }
 

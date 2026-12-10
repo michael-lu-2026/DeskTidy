@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Tidak bisa mendapatkan info aplikasi ini",
   "面板轮询": "Ganti panel",
   "图标轮询": "Pilih ikon",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Tidak ada tindakan tidak mengambil alih roda. Ganti panel mengganti papan peluncur; Pilih ikon memilih ikon di panel saat ini dan kursor mengikuti—hanya memilih, klik kiri membuka."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Tidak ada tindakan tidak mengambil alih roda. Ganti panel mengganti papan peluncur; Pilih ikon memilih ikon di panel saat ini dan kursor mengikuti—hanya memilih, klik kiri membuka.",
+  "呼出搜索快捷键": "Pintasan buka pencarian",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Pintasan global: tekan di mana saja untuk membuka panel dan memfokuskan kotak cari. Kosongkan untuk menonaktifkan.",
+  "未设置": "Belum diatur",
+  "清除": "Hapus"
 }

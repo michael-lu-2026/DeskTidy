@@ -61,11 +61,7 @@ pub fn canonical_hotkey(input: &str) -> Result<String, String> {
             }
         }
     }
-    let key = key.ok_or_else(|| "快捷键需要包含一个主键".to_string())?;
-    let bare_ok = key.starts_with('F') && key[1..].parse::<u32>().ok().filter(|n| (1..=24).contains(n)).is_some();
-    if !ctrl && !alt && !shift && !win && !bare_ok {
-        return Err("请至少包含 Ctrl、Alt、Shift 或 Win".into());
-    }
+    let mod_count = (ctrl as u8) + (alt as u8) + (shift as u8) + (win as u8);
     let mut parts = Vec::new();
     if ctrl {
         parts.push("Ctrl");
@@ -79,8 +75,34 @@ pub fn canonical_hotkey(input: &str) -> Result<String, String> {
     if win {
         parts.push("Win");
     }
-    parts.push(key.as_str());
+    if let Some(key) = key {
+        let bare_ok = key.starts_with('F') && key[1..].parse::<u32>().ok().filter(|n| (1..=24).contains(n)).is_some();
+        if mod_count == 0 && !bare_ok {
+            return Err("请至少包含 Ctrl、Alt、Shift 或 Win".into());
+        }
+        parts.push(key.as_str());
+        return Ok(parts.join("+"));
+    }
+    if mod_count < 2 {
+        return Err("快捷键需要包含主键，或至少两个功能键组合（如 Ctrl+Alt）".into());
+    }
     Ok(parts.join("+"))
+}
+
+/// 纯修饰键组合（如 Ctrl+Alt、Ctrl+Shift）返回位掩码：Ctrl=1, Alt=2, Shift=4, Win=8；带主键的返回 None。
+pub fn modifier_only_mask(canonical: &str) -> Option<u8> {
+    let mut mask = 0u8;
+    let mut count = 0u8;
+    for part in canonical.split('+').map(str::trim).filter(|s| !s.is_empty()) {
+        match part {
+            "Ctrl" => { mask |= 1; count += 1; }
+            "Alt" => { mask |= 2; count += 1; }
+            "Shift" => { mask |= 4; count += 1; }
+            "Win" => { mask |= 8; count += 1; }
+            _ => return None,
+        }
+    }
+    if count >= 2 { Some(mask) } else { None }
 }
 
 fn display_key(k: &str) -> Result<String, String> {

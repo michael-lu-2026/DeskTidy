@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Kon de gegevens van deze app niet ophalen",
   "面板轮询": "Panelen wisselen",
   "图标轮询": "Pictogrammen wisselen",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Niets doen laat het wiel met rust. Panelen wisselen wisselt startborden; Pictogrammen wisselen selecteert pictogrammen op het huidige paneel en volgt de aanwijzer—alleen selecteren, linksklik opent."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Niets doen laat het wiel met rust. Panelen wisselen wisselt startborden; Pictogrammen wisselen selecteert pictogrammen op het huidige paneel en volgt de aanwijzer—alleen selecteren, linksklik opent.",
+  "呼出搜索快捷键": "Sneltoets om zoeken te openen",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Globale sneltoets: opent het paneel en focust het zoekvak overal. Laat leeg om uit te schakelen.",
+  "未设置": "Niet ingesteld",
+  "清除": "Wissen"
 }

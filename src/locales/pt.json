@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Não foi possível obter as informações deste aplicativo",
   "面板轮询": "Alternar painéis",
   "图标轮询": "Alternar ícones",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Nenhuma ação não captura a roda. Alternar painéis muda o quadro; Alternar ícones seleciona ícones no painel atual e segue o cursor—só seleciona; clique esquerdo abre."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Nenhuma ação não captura a roda. Alternar painéis muda o quadro; Alternar ícones seleciona ícones no painel atual e segue o cursor—só seleciona; clique esquerdo abre.",
+  "呼出搜索快捷键": "Atalho para abrir pesquisa",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Atalho global: exibe o painel e foca a caixa de pesquisa de qualquer lugar. Deixe vazio para desativar.",
+  "未设置": "Não definido",
+  "清除": "Limpar"
 }

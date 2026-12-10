@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Impossible de récupérer les informations de cette application",
   "面板轮询": "Cycle des panneaux",
   "图标轮询": "Cycle des icônes",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Aucune action laisse la molette libre. Cycle des panneaux change de tableau; Cycle des icônes sélectionne les icônes du panneau et suit le curseur—sélection seule, clic gauche pour ouvrir."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Aucune action laisse la molette libre. Cycle des panneaux change de tableau; Cycle des icônes sélectionne les icônes du panneau et suit le curseur—sélection seule, clic gauche pour ouvrir.",
+  "呼出搜索快捷键": "Raccourci pour ouvrir la recherche",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Raccourci global : affiche le panneau et active le champ de recherche partout. Laissez vide pour désactiver.",
+  "未设置": "Non défini",
+  "清除": "Effacer"
 }

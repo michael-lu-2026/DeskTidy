@@ -149,6 +149,8 @@ export interface Settings {
   };
   search: {
     pinyin: boolean;
+    /** 全局呼出搜索快捷键（留空不启用） */
+    hotkey?: string;
     /** system=系统默认；其余为 chrome/edge/firefox 等 */
     browser?: string;
     engines: SearchEngine[];

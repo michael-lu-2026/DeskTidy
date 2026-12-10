@@ -13,7 +13,7 @@ import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
 import { ACTION_LABELS, type AppEntry, type Category, type Item, type MenuItemModel, type Page } from "@/shared/types";
 import { iconLayoutMetrics, resolveIconGap, resolveIconPx } from "@/styles/skins";
 import { useTexture } from "@/composables/useTexture";
-import { captureHotkeyEvent, eventMatchesHotkey } from "@/shared/hotkeyCapture";
+import { captureHotkeyEvent, captureHotkeyKeyup, eventMatchesHotkey } from "@/shared/hotkeyCapture";
 import AppearancePane from "@/components/AppearancePane.vue";
 
 /** 外观吸附窗宽度（含与主面板间距） */
@@ -789,6 +789,9 @@ onMounted(async () => {
     listen("panel:shown", () => {
       scheduleProbe(160);
       void syncFolderPageIfNeeded();
+    }),
+    listen("panel:focus-search", () => {
+      openSearchBox();
     }),
     // 主面板被隐藏时（热键 / 失焦等）收起皮肤吸附，下次呼出不再带着打开状态
     listen("panel:hidden", () => {
@@ -2299,6 +2302,10 @@ function captureHotkey(event: KeyboardEvent) {
   }
   if (ui.dialog) ui.dialog = { ...ui.dialog, hotkey: result.accelerator };
 }
+function captureHotkeyUp(event: KeyboardEvent) {
+  const result = captureHotkeyKeyup(event);
+  if (result?.ok && ui.dialog) ui.dialog = { ...ui.dialog, hotkey: result.accelerator };
+}
 </script>
 
 <template>
@@ -2883,7 +2890,7 @@ function captureHotkey(event: KeyboardEvent) {
         <template v-else-if="ui.dialog.type === 'hotkey'">
           <h3>{{ t("设置快捷键") }}</h3>
           <p>{{ ui.dialog.name }}</p>
-          <input class="search" :value="ui.dialog.hotkey" :placeholder="t('按下组合键')" @keydown="captureHotkey" />
+          <input class="search" :value="ui.dialog.hotkey" :placeholder="t('按下组合键')" @keydown="captureHotkey" @keyup="captureHotkeyUp" />
           <div class="actions"><button class="ghost" @click="ui.dialog.hotkey = ''">{{ t("清除绑定") }}</button><button class="ghost" @click="closeDialog">{{ t("取消") }}</button><button class="primary" @click="saveHotkey">{{ t("保存") }}</button></div>
         </template>
         <template v-else-if="ui.dialog.type === 'actions'">

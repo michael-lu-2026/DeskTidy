@@ -8,7 +8,7 @@ import { bindSync, bootStores } from "@/boot";
 import { useSkin } from "@/composables/useSkin";
 import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
 import { LANGUAGES, useI18n } from "@/shared/i18n";
-import { captureHotkeyEvent } from "@/shared/hotkeyCapture";
+import { captureHotkeyEvent, captureHotkeyKeyup } from "@/shared/hotkeyCapture";
 import { browserMark } from "@/shared/browserMarks";
 import type { BrowserInfo, Category, Page, Settings } from "@/shared/types";
 
@@ -54,9 +54,10 @@ async function finishRenameCategory(cat: Category) {
   editingCatId.value = null;
   if (next && next !== cat.name) await renameCategory(cat.id, next);
 }
-const version = ref("1.0.5");
+const version = ref("1.0.6");
 const hotkeyError = ref("");
 const searchHotkeyError = ref("");
+const globalSearchHotkeyError = ref("");
 const backups = ref<string[]>([]);
 const browsers = ref<BrowserInfo[]>([]);
 const importMode = ref<"replace" | "merge">("replace");
@@ -106,7 +107,7 @@ onMounted(async () => {
     if (!event.payload || event.payload === "appearance") return;
     pane.value = event.payload;
   });
-  version.value = await getVersion().catch(() => "1.0.5");
+  version.value = await getVersion().catch(() => "1.0.6");
   backups.value = await api.backups().catch(() => []);
   browsers.value = await api.listBrowsers().catch(() => []);
   const current = settings.value?.search.browser || "system";
@@ -146,6 +147,11 @@ function captureHotkey(event: KeyboardEvent) {
   void saveHotkey(result.accelerator);
 }
 
+function captureHotkeyUp(event: KeyboardEvent) {
+  const result = captureHotkeyKeyup(event);
+  if (result?.ok) void saveHotkey(result.accelerator);
+}
+
 async function saveHotkey(accelerator: string) {
   try {
     await api.setHotkey({ action: "toggle_panel", accelerator });
@@ -156,6 +162,30 @@ async function saveHotkey(accelerator: string) {
   }
 }
 
+function captureGlobalSearchHotkey(event: KeyboardEvent) {
+  const result = captureHotkeyEvent(event);
+  if (!result.ok) {
+    if (result.reason) globalSearchHotkeyError.value = result.reason;
+    return;
+  }
+  void saveGlobalSearchHotkey(result.accelerator);
+}
+
+function captureGlobalSearchHotkeyUp(event: KeyboardEvent) {
+  const result = captureHotkeyKeyup(event);
+  if (result?.ok) void saveGlobalSearchHotkey(result.accelerator);
+}
+
+async function saveGlobalSearchHotkey(accelerator: string | null) {
+  try {
+    await api.setHotkey({ action: "open_search", accelerator });
+    if (store.settings) store.settings.search.hotkey = accelerator ?? "";
+    globalSearchHotkeyError.value = "";
+  } catch (error) {
+    globalSearchHotkeyError.value = String(error);
+  }
+}
+
 function captureSearchHotkey(event: KeyboardEvent) {
   const result = captureHotkeyEvent(event);
   if (!result.ok) {
@@ -163,6 +193,11 @@ function captureSearchHotkey(event: KeyboardEvent) {
     return;
   }
   void saveSearchHotkey(result.accelerator);
+}
+
+function captureSearchHotkeyUp(event: KeyboardEvent) {
+  const result = captureHotkeyKeyup(event);
+  if (result?.ok) void saveSearchHotkey(result.accelerator);
 }
 
 async function saveSearchHotkey(accelerator: string) {
@@ -439,7 +474,7 @@ function resetEngines() {
           <div class="hotkey-line">
             <span class="hint">{{ t("当前：{hotkey}", { hotkey: settings.general.searchHotkey || 'Ctrl+F' }) }}</span>
             <div class="row">
-              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureSearchHotkey" />
+              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureSearchHotkey" @keyup="captureSearchHotkeyUp" />
               <button class="ghost" @click="saveSearchHotkey('Ctrl+F')">{{ t("恢复默认 Ctrl+F") }}</button>
             </div>
           </div>
@@ -529,7 +564,7 @@ function resetEngines() {
           <div class="hotkey-line">
             <span class="hint">{{ t("当前：{hotkey}", { hotkey: settings.invoke.togglePanelHotkey }) }}</span>
             <div class="row">
-              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureHotkey" />
+              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureHotkey" @keyup="captureHotkeyUp" />
               <button class="ghost" @click="saveHotkey('Alt+Space')">{{ t("恢复默认 Alt+Space") }}</button>
             </div>
           </div>
@@ -617,6 +652,20 @@ function resetEngines() {
 
       <section v-else-if="pane === 'search'">
         <h2>{{ t("搜索") }}</h2>
+        <div class="control hotkey-control">
+          <div class="copy-head">
+            <strong>{{ t("呼出搜索快捷键") }}</strong>
+            <span class="hint">{{ t("全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。") }}</span>
+          </div>
+          <div class="hotkey-line">
+            <span class="hint">{{ settings.search.hotkey ? t("当前：{hotkey}", { hotkey: settings.search.hotkey }) : t("未设置") }}</span>
+            <div class="row">
+              <input class="search" readonly :placeholder="t('按下组合键')" @keydown="captureGlobalSearchHotkey" @keyup="captureGlobalSearchHotkeyUp" />
+              <button class="ghost" :disabled="!settings.search.hotkey" @click="saveGlobalSearchHotkey(null)">{{ t("清除") }}</button>
+            </div>
+          </div>
+          <span v-if="globalSearchHotkeyError" class="warn-text">{{ globalSearchHotkeyError }}</span>
+        </div>
         <div class="control">
           <div class="copy"><strong>{{ t("拼音搜索") }}</strong><span class="hint">{{ t("可用全拼或首字母匹配中文名称。") }}</span></div>
           <button class="switch" :class="{ on: settings.search.pinyin }" @click="change(s => { s.search.pinyin = !s.search.pinyin })"><i></i></button>

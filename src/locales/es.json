@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "No se pudo obtener la información de esta aplicación",
   "面板轮询": "Ciclar paneles",
   "图标轮询": "Ciclar iconos",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Sin acción no intercepta la rueda. Ciclar paneles cambia de tablero; Ciclar iconos selecciona iconos del panel actual y sigue el cursor: solo selecciona, el clic izquierdo abre."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Sin acción no intercepta la rueda. Ciclar paneles cambia de tablero; Ciclar iconos selecciona iconos del panel actual y sigue el cursor: solo selecciona, el clic izquierdo abre.",
+  "呼出搜索快捷键": "Atajo para abrir búsqueda",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Atajo global: abre el panel y enfoca el cuadro de búsqueda desde cualquier lugar. Déjelo vacío para desactivar.",
+  "未设置": "Sin configurar",
+  "清除": "Limpiar"
 }

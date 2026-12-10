@@ -757,8 +757,14 @@ fn ensure_hotkey_free(app: &AppHandle, key: &str, except: Option<&str>) -> Resul
     let state = app.state::<DeskState>();
     let settings = state.settings_or_default();
     let panel = canonical_hotkey(&settings.invoke.toggle_panel_hotkey).unwrap_or(settings.invoke.toggle_panel_hotkey);
-    if key == panel {
+    if except != Some("__toggle_panel__") && key == panel {
         return Err(format!("快捷键 {key} 已用于呼出面板"));
+    }
+    let search_raw = settings.search.hotkey.trim();
+    if except != Some("__open_search__") && !search_raw.is_empty() {
+        if canonical_hotkey(search_raw).ok().as_deref() == Some(key) {
+            return Err(format!("快捷键 {key} 已用于呼出搜索"));
+        }
     }
     if let Some(data) = state.data_ref_clone() {
         for page in data.pages {
@@ -1290,7 +1296,7 @@ pub fn panel_toggle(app: AppHandle, source: Option<String>) -> Result<(), String
 pub fn hotkey_set(app: AppHandle, action: Option<String>, item_id: Option<String>, accelerator: Option<String>) -> Result<(), String> {
     if action.as_deref() == Some("toggle_panel") {
         let key = canonical_hotkey(&accelerator.unwrap_or_default())?;
-        ensure_hotkey_free(&app, &key, None)?;
+        ensure_hotkey_free(&app, &key, Some("__toggle_panel__"))?;
         let mut settings = app.state::<DeskState>().settings_or_default();
         let previous = settings.invoke.toggle_panel_hotkey.clone();
         settings.invoke.toggle_panel_hotkey = key;
@@ -1298,6 +1304,20 @@ pub fn hotkey_set(app: AppHandle, action: Option<String>, item_id: Option<String
             return Err(err);
         }
         let _ = previous;
+        return Ok(());
+    }
+    if action.as_deref() == Some("open_search") {
+        let raw = accelerator.unwrap_or_default();
+        let key = if raw.trim().is_empty() {
+            String::new()
+        } else {
+            let k = canonical_hotkey(&raw)?;
+            ensure_hotkey_free(&app, &k, Some("__open_search__"))?;
+            k
+        };
+        let mut settings = app.state::<DeskState>().settings_or_default();
+        settings.search.hotkey = key;
+        settings_update(app, settings)?;
         return Ok(());
     }
     let Some(item_id) = item_id else { return Err("缺少项目".into()) };

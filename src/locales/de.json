@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "App-Informationen konnten nicht gelesen werden",
   "面板轮询": "Panel wechseln",
   "图标轮询": "Symbole wechseln",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Keine Aktion lässt das Rad unberührt. Panel wechseln blättert durch Startpanels; Symbole wechseln wählt Symbole im aktuellen Panel und folgt dem Zeiger—nur Auswahl, Linksklick öffnet."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Keine Aktion lässt das Rad unberührt. Panel wechseln blättert durch Startpanels; Symbole wechseln wählt Symbole im aktuellen Panel und folgt dem Zeiger—nur Auswahl, Linksklick öffnet.",
+  "呼出搜索快捷键": "Suche einblenden (Tastenkombination)",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Globale Tastenkombination: Öffnet das Panel und fokussiert das Suchfeld. Leer lassen zum Deaktivieren.",
+  "未设置": "Nicht festgelegt",
+  "清除": "Löschen"
 }

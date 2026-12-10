@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Impossibile ottenere le informazioni di questa app",
   "面板轮询": "Ciclo pannelli",
   "图标轮询": "Ciclo icone",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Nessuna azione non intercetta la rotella. Ciclo pannelli cambia bacheca; Ciclo icone seleziona le icone del pannello e segue il cursore—solo selezione, clic sinistro apre."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Nessuna azione non intercetta la rotella. Ciclo pannelli cambia bacheca; Ciclo icone seleziona le icone del pannello e segue il cursore—solo selezione, clic sinistro apre.",
+  "呼出搜索快捷键": "Scorciatoia per aprire la ricerca",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Scorciatoia globale: mostra il pannello e attiva la casella di ricerca ovunque. Lascia vuoto per disattivare.",
+  "未设置": "Non impostata",
+  "清除": "Cancella"
 }

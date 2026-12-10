@@ -346,5 +346,9 @@
   "没有拿到这个应用的信息": "Nie udało się pobrać informacji o tej aplikacji",
   "面板轮询": "Przełączanie paneli",
   "图标轮询": "Przełączanie ikon",
-  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Bez działania nie przejmuje kółka. Przełączanie paneli zmienia tablice; Przełączanie ikon zaznacza ikony na bieżącym panelu i podąża za kursorem—tylko zaznaczenie, lewy przycisk otwiera."
+  "无操作不接管滚轮。「面板轮询」滚动切换启动板；「图标轮询」在当前面板循环选中图标，光标跟随，只选中不打开。": "Bez działania nie przejmuje kółka. Przełączanie paneli zmienia tablice; Przełączanie ikon zaznacza ikony na bieżącym panelu i podąża za kursorem—tylko zaznaczenie, lewy przycisk otwiera.",
+  "呼出搜索快捷键": "Skrót otwierania wyszukiwania",
+  "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Skrót globalny: otwiera panel i uaktywnia pole wyszukiwania z dowolnego miejsca. Pozostaw puste, aby wyłączyć.",
+  "未设置": "Nie ustawiono",
+  "清除": "Wyczyść"
 }
