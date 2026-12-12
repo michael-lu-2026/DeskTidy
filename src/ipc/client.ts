@@ -142,7 +142,9 @@ export const api = {
       }
     }
   },
-  pounceFloater: () => invoke<void>("floater_pounce"),
+  /** look：带给过场动画的外观信息（尾巴摆到哪了、面板底色和圆角） */
+  pounceFloater: (look?: { tail: number | null; color: [number, number, number] | null; radius: number | null }) =>
+    invoke<void>("floater_pounce", { look: look ?? null }),
   moveFloater: (x: number, y: number) => invoke<void>("floater_move", { x, y }),
   resetFloater: () => invoke<void>("floater_reset"),
   floaterMenuState: () =>

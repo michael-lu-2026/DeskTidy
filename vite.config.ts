@@ -24,6 +24,7 @@ export default defineConfig({
         panel: resolve(__dirname, "panel.html"),
         settings: resolve(__dirname, "settings.html"),
         floater: resolve(__dirname, "floater.html"),
+        fx: resolve(__dirname, "fx.html"),
       },
     },
   },

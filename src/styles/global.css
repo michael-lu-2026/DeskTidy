@@ -961,50 +961,23 @@ html[data-animations="off"] .shell { animation: none; }
   transform: scale(1.18);
   filter: drop-shadow(0 0 8px var(--accent, #6e7cff)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
 }
-.cat-tail {
-  transform-origin: 62px 89px;
-  animation: cat-tail-wag 2.2s ease-in-out infinite;
+/* 待机小黑猫：由视频逐帧描出的 SVG（src/assets/cat-idle.svg），摇尾巴和眨眼的关键帧写在该文件内 */
+.cat-idle {
+  display: block;
+  width: 66px;
+  height: 66px;
 }
-.cat-floater:hover .cat-tail {
+.cat-idle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cat-floater:hover .cat-idle-tail {
   animation-duration: 0.9s;
-}
-.floater-eye {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cat-blink 4.2s ease-in-out infinite;
-}
-@keyframes cat-tail-wag {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(14deg); }
-  75% { transform: rotate(-10deg); }
-}
-.cat-svg.turning {
-  animation: cat-crouch 260ms cubic-bezier(0.3, 0, 0.2, 1) forwards;
-}
-.cat-svg.cat-leap {
-  animation: cat-pounce-fade 500ms ease-out forwards;
 }
 .cat-svg.appearing {
   animation: cat-pop-in 260ms cubic-bezier(0.22, 1.25, 0.36, 1);
-}
-@keyframes cat-crouch {
-  0% { transform: scale(1, 1) translateY(0); }
-  65% { transform: scale(1.14, 0.8) translateY(6px); }
-  100% { transform: scale(1.16, 0.78) translateY(7px); }
-}
-@keyframes cat-pounce-fade {
-  0% {
-    transform: scaleX(var(--leap-scale-x, 1)) rotate(var(--leap-angle, 0deg)) scale(0.96);
-    opacity: 1;
-  }
-  60% {
-    transform: scaleX(var(--leap-scale-x, 1)) rotate(var(--leap-angle, 0deg)) scale(1.06);
-    opacity: 0.96;
-  }
-  100% {
-    transform: scaleX(var(--leap-scale-x, 1)) rotate(var(--leap-angle, 0deg)) scale(0.86);
-    opacity: 0;
-  }
 }
 @keyframes cat-pop-in {
   from { transform: scale(0.4); opacity: 0; }

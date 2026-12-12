@@ -1493,8 +1493,14 @@ pub fn panel_lock_set(app: AppHandle, locked: bool) {
 }
 
 #[tauri::command]
-pub async fn floater_pounce(app: AppHandle) -> Result<(), String> {
-    winctl::pounce_floater(&app)
+pub async fn floater_pounce(app: AppHandle, look: Option<serde_json::Value>) -> Result<(), String> {
+    winctl::pounce_floater(&app, look.unwrap_or(serde_json::Value::Null))
+}
+
+/// 小猫过场页面（fx.html）汇报播放进度
+#[tauri::command]
+pub fn fx_report(run: u32, stage: String) {
+    winctl::fx_report(run, &stage);
 }
 
 #[tauri::command]

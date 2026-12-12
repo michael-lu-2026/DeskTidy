@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "DeskTidy 面板、设置与悬浮入口",
-  "windows": ["panel", "settings", "floater"],
+  "windows": ["panel", "settings", "floater", "fx"],
   "permissions": [
     "core:default",
     "core:app:allow-version",

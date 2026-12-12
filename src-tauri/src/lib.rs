@@ -241,6 +241,7 @@ pub fn run() {
             commands::geom_persist_set,
             commands::panel_lock_set,
             commands::floater_pounce,
+            commands::fx_report,
             commands::floater_move,
             commands::floater_reset,
             commands::floater_menu_state,

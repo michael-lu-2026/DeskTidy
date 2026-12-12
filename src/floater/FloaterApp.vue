@@ -6,12 +6,10 @@ import { api } from "@/ipc/client";
 import { bindSync, bootStores } from "@/boot";
 import { useSkin } from "@/composables/useSkin";
 import { useI18n } from "@/shared/i18n";
+import catIdleSvg from "@/assets/cat-idle.svg?raw";
 
 useSkin();
 const { t } = useI18n();
-const phase = ref<"idle" | "turn" | "leap">("idle");
-const flipX = ref(false);
-const leapAngle = ref(0);
 const appearing = ref(false);
 const dropOver = ref(false);
 const menuOpen = ref(false);
@@ -25,20 +23,11 @@ let savedBallPos: { x: number; y: number } | null = null;
 onMounted(async () => {
   await bootStores();
   await bindSync();
-  await listen<{ flipX: boolean; angle: number }>("floater:pounce", (event) => {
-    flipX.value = event.payload.flipX;
-    leapAngle.value = event.payload.angle;
-    phase.value = "turn";
-    window.setTimeout(() => {
-      if (phase.value === "turn") phase.value = "leap";
-    }, 260);
-  });
   // 把文件拖到猫身上：猫放大并发光，松手后走「添加到」流程
   await listen<{ over: boolean }>("floater:drag", (event) => {
     dropOver.value = !!event.payload.over;
   });
   await listen("floater:appear", () => {
-    phase.value = "idle";
     appearing.value = true;
     window.setTimeout(() => {
       appearing.value = false;
@@ -132,8 +121,37 @@ async function runQuit() {
   await api.quitApp();
 }
 
+// 过场动画（src/fx）接手时要用到的外观：尾巴摆到哪了、面板的底色和圆角
+function pounceLook() {
+  const look: { tail: number | null; color: [number, number, number] | null; radius: number | null } = {
+    tail: null,
+    color: null,
+    radius: null,
+  };
+  try {
+    const tail = document.querySelector(".cat-idle-tail");
+    const progress = tail?.getAnimations()[0]?.effect?.getComputedTiming().progress;
+    if (typeof progress === "number") look.tail = progress * 2221;
+    // 借一个看不见的元素把皮肤变量解析成具体的颜色和像素值
+    const probe = document.createElement("i");
+    probe.style.cssText =
+      "position:absolute;visibility:hidden;background:var(--bg-panel);border-radius:var(--radius-panel, 12px)";
+    document.body.appendChild(probe);
+    const style = getComputedStyle(probe);
+    const rgba = style.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+    const solid = rgba.length < 4 || rgba[3] > 0;
+    if (rgba.length >= 3 && solid && rgba.every(Number.isFinite)) look.color = [rgba[0], rgba[1], rgba[2]];
+    const radius = parseFloat(style.borderTopLeftRadius);
+    if (Number.isFinite(radius)) look.radius = radius;
+    probe.remove();
+  } catch {
+    /* 取不到就用过场动画的默认值 */
+  }
+  return look;
+}
+
 // 左键：按下后只有指针真正移动才进入原生拖动；
-// 没有移动即视为点击：扑向窗口目标方向并渐隐 → 面板弹出。
+// 没有移动即视为点击：小猫跃向面板的位置，化成粒子变成面板（过场画在 fx 窗口里）。
 // 右键：自定义菜单（顶部滑杆「悬浮球开关」）。
 function press(event: PointerEvent) {
   if (event.button !== 0 || busy || menuOpen.value) return;
@@ -157,9 +175,8 @@ function press(event: PointerEvent) {
     if (dragging || busy) return;
     busy = true;
     try {
-      await api.pounceFloater();
+      await api.pounceFloater(pounceLook());
     } finally {
-      phase.value = "idle";
       busy = false;
     }
   };
@@ -178,76 +195,8 @@ function press(event: PointerEvent) {
       @pointerdown="press"
       @contextmenu="openMenu"
     >
-      <svg
-        v-if="phase === 'leap'"
-        class="cat-svg cat-leap"
-        :style="{ '--leap-scale-x': flipX ? -1 : 1, '--leap-angle': leapAngle + 'deg' }"
-        viewBox="0 0 100 100"
-        width="66"
-        height="66"
-        aria-hidden="true"
-      >
-        <path d="M24 58 C14 55 8 48 6 42" fill="none" stroke="#07080b" stroke-width="4.5" stroke-linecap="round" />
-        <path d="M28 60 L11 72" fill="none" stroke="#07080b" stroke-width="5.5" stroke-linecap="round" />
-        <path d="M32 63 L18 77" fill="none" stroke="#07080b" stroke-width="4.8" stroke-linecap="round" />
-        <ellipse cx="46" cy="54" rx="22" ry="11" transform="rotate(-10 46 54)" fill="#07080b" />
-        <path d="M64 52 L88 46" fill="none" stroke="#07080b" stroke-width="5.2" stroke-linecap="round" />
-        <path d="M63 57 L86 56" fill="none" stroke="#07080b" stroke-width="4.8" stroke-linecap="round" />
-        <g transform="translate(18, -2) rotate(6 50 42)">
-          <path d="M38 35 L33 20 L47 28 Z" fill="#07080b" />
-          <path d="M56 32 L59 18 L66 30 Z" fill="#07080b" />
-          <ellipse cx="52" cy="40" rx="16" ry="13" fill="#07080b" />
-          <circle cx="59" cy="39" r="4.3" fill="#8ce84b" />
-          <circle cx="60.2" cy="39" r="3" fill="#07080b" />
-          <circle cx="61.2" cy="37.8" r="1.1" fill="#ffffff" />
-        </g>
-      </svg>
-      <svg
-        v-else
-        class="cat-svg"
-        :class="{ turning: phase === 'turn', appearing }"
-        viewBox="0 0 100 100"
-        width="66"
-        height="66"
-        aria-hidden="true"
-      >
-        <path
-          class="cat-tail"
-          d="M62 88 C75 88 81 80 79 71 C77 63 72 60 76 54 C79 50 85 50 86 53 C87 55 83 57 81 56 C78 58 81 63 83 70 C86 81 79 92 62 91 Z"
-          fill="#07080b"
-        />
-        <path
-          d="M46 56 C44 63 42 70 43 78 C43 85 45 90 48 91 L60 91 C67 91 71 84 68 76 C65 69 61 64 59 56 Z"
-          fill="#07080b"
-        />
-        <path d="M47 73 C46.5 80 47.5 86 48.5 90" fill="none" stroke="#1e2029" stroke-width="1.4" stroke-linecap="round" />
-        <path d="M55.5 73 C55 80 54.5 86 54 90" fill="none" stroke="#1e2029" stroke-width="1.4" stroke-linecap="round" />
-        <g transform="rotate(-11 50 42)">
-          <path d="M26 44 Q18 44 13 48" fill="none" stroke="#07080b" stroke-width="1.3" stroke-linecap="round" />
-          <path d="M26 47 Q19 48 14 53" fill="none" stroke="#07080b" stroke-width="1.2" stroke-linecap="round" />
-          <path d="M27 50 Q21 52 17 57" fill="none" stroke="#07080b" stroke-width="1.1" stroke-linecap="round" />
-          <path d="M74 44 Q82 44 87 48" fill="none" stroke="#07080b" stroke-width="1.3" stroke-linecap="round" />
-          <path d="M74 47 Q81 48 86 53" fill="none" stroke="#07080b" stroke-width="1.2" stroke-linecap="round" />
-          <path d="M73 50 Q79 52 83 57" fill="none" stroke="#07080b" stroke-width="1.1" stroke-linecap="round" />
-          <path d="M27 36 C24 25 25 14 29 12 C34 11 41 18 45 24 Z" fill="#07080b" />
-          <path d="M73 36 C76 25 75 14 71 12 C66 11 59 18 55 24 Z" fill="#07080b" />
-          <path d="M29 33 C27.5 25 28.5 18 31 16.5 C34.5 16 39 21 41.5 25 Z" fill="#1b1c22" />
-          <path d="M71 33 C72.5 25 71.5 18 69 16.5 C65.5 16 61 21 58.5 25 Z" fill="#1b1c22" />
-          <ellipse cx="50" cy="41" rx="25" ry="19.5" fill="#07080b" />
-          <g class="floater-eye">
-            <circle cx="39.5" cy="42.5" r="6.8" fill="#8ce84b" />
-            <circle cx="40.6" cy="42.3" r="5.1" fill="#07080b" />
-            <circle cx="42.3" cy="40.2" r="1.9" fill="#ffffff" />
-            <circle cx="38.2" cy="44.8" r="0.9" fill="#ffffff" opacity="0.85" />
-          </g>
-          <g class="floater-eye">
-            <circle cx="60.5" cy="42.5" r="6.8" fill="#8ce84b" />
-            <circle cx="59.4" cy="42.3" r="5.1" fill="#07080b" />
-            <circle cx="61.2" cy="40.2" r="1.9" fill="#ffffff" />
-            <circle cx="57.2" cy="44.8" r="0.9" fill="#ffffff" opacity="0.85" />
-          </g>
-        </g>
-      </svg>
+      <!-- 待机小黑猫：由视频逐帧描出的 SVG，摇尾巴和眨眼的动画都在这个文件里 -->
+      <span class="cat-svg cat-idle" :class="{ appearing }" aria-hidden="true" v-html="catIdleSvg"></span>
     </button>
 
     <div v-if="menuOpen" class="floater-ctx" @pointerdown.stop>

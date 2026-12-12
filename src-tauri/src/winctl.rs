@@ -1,10 +1,10 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 use crate::model::WindowFile;
 use crate::platform;
@@ -115,71 +115,155 @@ pub fn ensure_floater(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     place_floater(app, None, None);
     crate::filedrop::attach_floater(app);
+    ensure_fx(app);
     Ok(())
 }
 
-fn panel_target_center(app: &AppHandle) -> Option<(f64, f64, f64)> {
-    let state = app.state::<DeskState>();
-    let settings = state.settings_or_default();
-    let wf = state.window_or_default();
-    let monitor = app.primary_monitor().ok().flatten()?;
-    let pos = monitor.position();
-    let size = monitor.size();
-    let scale = monitor.scale_factor();
-    // 小猫扑向面板：跟鼠标呼出位置走（悬浮球属于鼠标呼出）
-    let (tx, ty) = match settings.panel.mouse_position_mode.as_str() {
-        "remember" => {
-            if let (Some(rx), Some(ry)) = (wf.panel.x, wf.panel.y) {
-                (rx + (wf.panel.width * scale) / 2.0, ry + (wf.panel.height * scale) / 2.0)
-            } else {
-                (pos.x as f64 + size.width as f64 / 2.0, pos.y as f64 + size.height as f64 / 2.0)
-            }
-        }
-        _ => (
-            pos.x as f64 + size.width as f64 / 2.0,
-            pos.y as f64 + size.height as f64 / 2.0,
-        ),
-    };
-    Some((tx - 34.0 * scale, ty - 34.0 * scale, scale))
+// 小猫跃向面板的过场画在一个透明、鼠标穿透的置顶窗口里（fx.html）。
+// 平时隐藏，点击悬浮窗时铺到「猫 + 面板」的范围上，播完再隐藏。
+static FX_LOADED: AtomicBool = AtomicBool::new(false);
+static FX_RUN: AtomicU32 = AtomicU32::new(0);
+static FX_STAGE: AtomicU8 = AtomicU8::new(0);
+const FX_READY: u8 = 1;
+const FX_REVEAL: u8 = 2;
+const FX_DONE: u8 = 3;
+
+fn ensure_fx(app: &AppHandle) {
+    if app.get_webview_window("fx").is_some() {
+        return;
+    }
+    FX_LOADED.store(false, Ordering::SeqCst);
+    let built = WebviewWindowBuilder::new(app, "fx", WebviewUrl::App("fx.html".into()))
+        .title("DeskTidy")
+        .inner_size(320.0, 240.0)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .focusable(false)
+        .visible(false)
+        .disable_drag_drop_handler()
+        .build();
+    // 建不出来也不要紧：点击时会直接显示面板
+    if let Ok(window) = built {
+        let _ = window.set_ignore_cursor_events(true);
+    }
 }
 
-pub fn pounce_floater(app: &AppHandle) -> Result<(), String> {
-    if let Some(floater) = app.get_webview_window("floater") {
-        let start = floater.outer_position().ok();
-        let target = panel_target_center(app);
-        if let (Some(start), Some((target_x, target_y, scale))) = (start, target) {
-            let sx = start.x as f64;
-            let sy = start.y as f64;
-            let dx = target_x - sx;
-            let dy = target_y - sy;
-            let flip_x = dx < 0.0;
-            // 计算扑出时的倾角（限制在自然俯仰范围内）
-            let raw_angle = dy.atan2(dx.abs().max(1.0)).to_degrees();
-            let angle = raw_angle.clamp(-38.0, 38.0);
-            let _ = app.emit(
-                "floater:pounce",
-                json!({ "flipX": flip_x, "angle": angle }),
-            );
-            // 等待小猫弓腰蓄力（260ms）
-            std::thread::sleep(Duration::from_millis(260));
-            // 舒缓地沿抛物线扑向窗口目标位置（约 500ms），前端在快到达时逐渐淡出
-            let steps = 28;
-            for i in 1..=steps {
-                let t = i as f64 / steps as f64;
-                let ease = 1.0 - (1.0 - t).powi(3);
-                let arc = -(t * std::f64::consts::PI).sin() * 56.0 * scale;
-                let nx = sx + dx * ease;
-                let ny = sy + dy * ease + arc;
-                let _ = floater.set_position(PhysicalPosition::new(nx, ny));
-                std::thread::sleep(Duration::from_millis(18));
-            }
-            let _ = floater.hide();
-            let _ = floater.set_position(PhysicalPosition::new(sx, sy));
-        } else {
-            let _ = floater.hide();
+/// 过场页面汇报进度：loaded 页面就绪；ready 已画出小猫；reveal 该显示面板了；done 播完
+pub fn fx_report(run: u32, stage: &str) {
+    let code = match stage {
+        "loaded" => {
+            FX_LOADED.store(true, Ordering::SeqCst);
+            return;
         }
+        "ready" => FX_READY,
+        "reveal" => FX_REVEAL,
+        "done" => FX_DONE,
+        _ => return,
+    };
+    if run == FX_RUN.load(Ordering::SeqCst) {
+        FX_STAGE.fetch_max(code, Ordering::SeqCst);
+    }
+}
+
+fn wait_fx(stage: u8, timeout_ms: u64) -> bool {
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    while Instant::now() < deadline {
+        if FX_STAGE.load(Ordering::SeqCst) >= stage {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(4));
+    }
+    FX_STAGE.load(Ordering::SeqCst) >= stage
+}
+
+/// 点击悬浮窗：小猫跃起、中途四脚落地、再跃到面板位置蹲下，化成粒子变成面板。
+/// 过场播不了（关了动画、过场窗口没就绪等）时直接显示面板。
+pub fn pounce_floater(app: &AppHandle, look: serde_json::Value) -> Result<(), String> {
+    let floater = app.get_webview_window("floater");
+    if let Some(floater) = floater.as_ref() {
+        if play_pounce(app, floater, look) {
+            return Ok(());
+        }
+        let _ = floater.hide();
     }
     show_panel(app, "floater")
+}
+
+fn play_pounce(app: &AppHandle, floater: &tauri::WebviewWindow, look: serde_json::Value) -> bool {
+    let state = app.state::<DeskState>();
+    if !(state.settings_or_default().appearance.animations && state.animations.load(Ordering::SeqCst)) {
+        return false;
+    }
+    if !FX_LOADED.load(Ordering::SeqCst) {
+        return false;
+    }
+    let (Some(fx), Some(panel)) = (app.get_webview_window("fx"), app.get_webview_window("panel")) else {
+        return false;
+    };
+    if panel.is_visible().unwrap_or(false) {
+        return false;
+    }
+    // 先把还没显示的面板摆到位，量出它真正会出现的位置，小猫就往那里跳
+    if !state.geom_suspend.load(Ordering::SeqCst) {
+        let saved = state.window_or_default();
+        adopt_window_size(app, &saved);
+        place_panel(app, "floater");
+    }
+    let (Ok(cat), Ok(panel_pos), Ok(panel_size)) =
+        (floater.inner_position(), panel.inner_position(), panel.inner_size())
+    else {
+        return false;
+    };
+    let scale = floater.scale_factor().unwrap_or(1.0);
+    let side = 68.0 * scale;
+    let (cx, cy) = (cat.x as f64, cat.y as f64);
+    let (px, py) = (panel_pos.x as f64, panel_pos.y as f64);
+    let (pw, ph) = (panel_size.width as f64, panel_size.height as f64);
+    // 过场窗口盖住猫和面板，四周留出跃起和粒子飞散的余量
+    let left = cx.min(px) - 110.0 * scale;
+    let top = cy.min(py) - 210.0 * scale;
+    let right = (cx + side).max(px + pw) + 110.0 * scale;
+    let bottom = (cy + side).max(py + ph) + 90.0 * scale;
+    let _ = fx.set_position(PhysicalPosition::new(left, top));
+    let _ = fx.set_size(PhysicalSize::new(right - left, bottom - top));
+    let _ = fx.set_position(PhysicalPosition::new(left, top));
+    let origin = fx
+        .inner_position()
+        .map(|p| (p.x as f64, p.y as f64))
+        .unwrap_or((left.round(), top.round()));
+
+    FX_STAGE.store(0, Ordering::SeqCst);
+    let run = FX_RUN.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = fx.show();
+    let _ = app.emit(
+        "fx:pounce",
+        json!({
+            "run": run,
+            "win": { "x": origin.0, "y": origin.1 },
+            "cat": { "x": cx, "y": cy },
+            "panel": { "x": px, "y": py, "w": pw, "h": ph },
+            "look": look,
+        }),
+    );
+    // 过场里的猫画出来以后才收起悬浮窗，交接时不会闪一下
+    if !wait_fx(FX_READY, 700) {
+        FX_RUN.fetch_add(1, Ordering::SeqCst);
+        let _ = fx.hide();
+        let _ = app.emit("fx:cancel", ());
+        return false;
+    }
+    let _ = floater.hide();
+    wait_fx(FX_REVEAL, 4000);
+    let _ = show_panel_with(app, "floater", false);
+    let _ = app.emit("fx:revealed", json!({ "run": run }));
+    wait_fx(FX_DONE, 2500);
+    let _ = fx.hide();
+    true
 }
 
 pub fn restore_floater_if_enabled(app: &AppHandle) {
@@ -267,6 +351,9 @@ pub fn close_floater(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("floater") {
         let _ = window.close();
     }
+    if let Some(window) = app.get_webview_window("fx") {
+        let _ = window.close();
+    }
 }
 
 pub fn place_floater(app: &AppHandle, x: Option<f64>, y: Option<f64>) {
@@ -321,6 +408,11 @@ pub fn reset_floater(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn show_panel(app: &AppHandle, source: &str) -> Result<(), String> {
+    show_panel_with(app, source, true)
+}
+
+/// place 为假时不再重新摆放：小猫过场已经提前把面板摆到位了
+fn show_panel_with(app: &AppHandle, source: &str, place: bool) -> Result<(), String> {
     let Some(window) = app.get_webview_window("panel") else {
         return Err("面板还没有创建".into());
     };
@@ -336,7 +428,7 @@ pub fn show_panel(app: &AppHandle, source: &str) -> Result<(), String> {
     // 皮肤坞等临时加宽时 geom_suspend 为真。文件对话框结束也会再调显示，
     // 这时不能套回已保存尺寸，否则主窗口会在皮肤坞还开着时突然缩回去。
     let suspended = app.state::<DeskState>().geom_suspend.load(Ordering::SeqCst);
-    if !suspended {
+    if !suspended && place {
         let saved = app.state::<DeskState>().window_or_default();
         adopt_window_size(app, &saved);
         place_panel(app, source);
