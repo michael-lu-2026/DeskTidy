@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Suche einblenden (Tastenkombination)",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Globale Tastenkombination: Öffnet das Panel und fokussiert das Suchfeld. Leer lassen zum Deaktivieren.",
   "未设置": "Nicht festgelegt",
-  "清除": "Löschen"
+  "清除": "Löschen",
+  "自动更新": "Automatische Updates",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Wenn aktiviert, prüft DeskTidy auf GitHub, ob eine neuere Version verfügbar ist. Ist das der Fall, erscheint oben rechts im Panel ein Hinweis.",
+  "发现新版本 {version}": "Neue Version {version} verfügbar",
+  "发现新版本 {version}，是否更新到最新版？": "Version {version} ist verfügbar. Auf die neueste Version aktualisieren?",
+  "更新": "Aktualisieren",
+  "正在下载更新…": "Update wird heruntergeladen…"
 }

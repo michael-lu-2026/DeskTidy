@@ -1,4 +1,4 @@
-// 悬浮窗小猫点击后的过场：蓄力 → 跃起 → 中途四脚落地 → 再跃到面板位置蹲下 → 化成粒子变成窗口。
+// 悬浮窗小猫点击后的过场：蓄力 → 一跃到面板位置蹲下 → 化成粒子变成窗口。
 // 这个页面铺在一个透明、鼠标穿透的置顶窗口里，由后端在点击时显示，播完后隐藏。
 import catIdleSvg from "@/assets/cat-idle.svg?raw";
 import { AIR, CROUCH, LAND, LAUNCH, PITCH_PIVOT_U, REACH, createRig, mixPose, type Pose, type V } from "./catRig";
@@ -29,7 +29,6 @@ const BOX = 66;
 const FOOT: V = [(505 - 13) * K, (936 + 57) * K];
 
 const ANTIC = 160;
-const LANDING = 110;
 const SETTLE = 180;
 const VEIL_FROM = 70;
 const VEIL_FORM = 200;
@@ -77,14 +76,10 @@ interface Particle { ox: number; oy: number; tx: number; ty: number; delay: numb
 interface Plan {
   run: number;
   start: V;
-  mid: V;
   end: V;
   dir: 1 | -1;
-  h1: number;
-  h2: number;
-  tHop1: number;
-  tLand: number;
-  tHop2: number;
+  height: number;
+  tHop: number;
   tSettle: number;
   tDissolve: number;
   panel: Rect;
@@ -133,16 +128,12 @@ function makePlan(job: PouncePayload): Plan {
   const panel: Rect = { x: css(job.panel.x, job.win.x), y: css(job.panel.y, job.win.y), w: job.panel.w / dpr, h: job.panel.h / dpr };
   const start: V = [box[0] + FOOT[0], box[1] + FOOT[1]];
   const end: V = [panel.x + panel.w / 2 - BOX / 2 + FOOT[0], panel.y + panel.h / 2 - BOX / 2 + FOOT[1]];
-  const mid: V = [lerp(start[0], end[0], 0.48), lerp(start[1], end[1], 0.48)];
-  const dist = (a: V, b: V) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const height = (d: number) => Math.max(30, Math.min(110, d * 0.3));
-  const hopMs = (d: number) => Math.max(240, Math.min(360, 220 + d * 0.16));
-  const d1 = dist(start, mid);
-  const d2 = dist(mid, end);
-  const tHop1 = ANTIC;
-  const tLand = tHop1 + hopMs(d1);
-  const tHop2 = tLand + LANDING;
-  const tSettle = tHop2 + hopMs(d2);
+  const travel = Math.hypot(end[0] - start[0], end[1] - start[1]);
+  // 一跳直达：距离越远弧越高、时间越长，但都卡在一个顺眼的范围内
+  const height = Math.max(40, Math.min(140, travel * 0.22));
+  const hopMs = Math.max(280, Math.min(520, 260 + travel * 0.18));
+  const tHop = ANTIC;
+  const tSettle = tHop + hopMs;
   const tDissolve = tSettle + SETTLE;
 
   const pad = 48;
@@ -186,10 +177,13 @@ function makePlan(job: PouncePayload): Plan {
 
   return {
     run: job.run,
-    start, mid, end,
+    start,
+    end,
     dir: end[0] - start[0] > 0 ? -1 : 1,
-    h1: height(d1), h2: height(d2),
-    tHop1, tLand, tHop2, tSettle, tDissolve,
+    height,
+    tHop,
+    tSettle,
+    tDissolve,
     panel,
     color: job.look?.color ?? [30, 30, 34],
     radius: job.look?.radius ?? 12,
@@ -258,8 +252,8 @@ function useTail(ms: number) {
 }
 
 function drawCat(plan: Plan, t: number) {
-  const { start, mid, end, dir } = plan;
-  if (t < plan.tHop1) {
+  const { start, end, dir } = plan;
+  if (t < plan.tHop) {
     // 蓄力：坐着的猫往下一沉，换成侧身的蹲伏姿势
     const a = t / ANTIC;
     const e = easeOut(a);
@@ -275,33 +269,17 @@ function drawCat(plan: Plan, t: number) {
     return;
   }
   placeArt(end, 1, 1, 0);
-  if (t < plan.tLand) {
-    const s = (t - plan.tHop1) / (plan.tLand - plan.tHop1);
-    const m = hop(start, mid, plan.h1, s);
-    rig.set(level(hopPose(s), m.pitch));
-    placeRig(m.pos, m.pitch, dir, 1);
-    return;
-  }
-  if (t < plan.tHop2) {
-    // 中途四脚落地：先被冲力压低，再重新蓄力
-    const l = (t - plan.tLand) / LANDING;
-    const last = hop(start, mid, plan.h1, 1).pitch;
-    const pitch = lerp(last, 0, easeOut(l / 0.45));
-    const pose = l < 0.4 ? mixPose(REACH, LAND, easeOut(l / 0.4)) : mixPose(LAND, CROUCH, smooth((l - 0.4) / 0.6));
-    rig.set(level(pose, pitch));
-    placeRig([mid[0], mid[1] - lift(pose, pitch)], pitch, dir, 1);
-    return;
-  }
   if (t < plan.tSettle) {
-    const s = (t - plan.tHop2) / (plan.tSettle - plan.tHop2);
-    const m = hop(mid, end, plan.h2, s);
+    // 一跃直达面板位置
+    const s = (t - plan.tHop) / (plan.tSettle - plan.tHop);
+    const m = hop(start, end, plan.height, s);
     rig.set(level(hopPose(s), m.pitch));
     placeRig(m.pos, m.pitch, dir, 1);
     return;
   }
   // 落到面板位置：四脚着地后坐下，换回正面坐着的猫
   const q = clamp01((t - plan.tSettle) / SETTLE);
-  const last = hop(mid, end, plan.h2, 1).pitch;
+  const last = hop(start, end, plan.height, 1).pitch;
   const pitch = lerp(last, 0, easeOut(q / 0.35));
   const pose = mixPose(REACH, LAND, easeOut(q / 0.35));
   const c = smooth((q - 0.38) / 0.34);
@@ -464,6 +442,6 @@ if (tauri) {
     stage.style.visibility = "visible";
     drawCat(plan, t);
     drawDissolve(plan, t, revealedAt);
-    return { tHop1: plan.tHop1, tLand: plan.tLand, tHop2: plan.tHop2, tSettle: plan.tSettle, tDissolve: plan.tDissolve, particles: plan.particles.length };
+    return { tHop: plan.tHop, tSettle: plan.tSettle, tDissolve: plan.tDissolve, particles: plan.particles.length };
   };
 }

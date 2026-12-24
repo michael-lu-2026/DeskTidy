@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Scorciatoia per aprire la ricerca",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Scorciatoia globale: mostra il pannello e attiva la casella di ricerca ovunque. Lascia vuoto per disattivare.",
   "未设置": "Non impostata",
-  "清除": "Cancella"
+  "清除": "Cancella",
+  "自动更新": "Aggiornamento automatico",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Se attivo, DeskTidy controlla su GitHub se esiste una versione più recente. In tal caso compare un promemoria in alto a destra nel pannello.",
+  "发现新版本 {version}": "Nuova versione {version} disponibile",
+  "发现新版本 {version}，是否更新到最新版？": "È disponibile la versione {version}. Aggiornare all’ultima versione?",
+  "更新": "Aggiorna",
+  "正在下载更新…": "Download dell’aggiornamento…"
 }

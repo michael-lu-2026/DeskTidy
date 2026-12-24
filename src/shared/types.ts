@@ -96,6 +96,8 @@ export interface Settings {
     wheelMode?: "off" | "panel" | "icon";
     /** @deprecated 兼容旧配置；等同 wheelMode === "icon" */
     wheelSelect?: boolean;
+    /** 自动更新，默认开启 */
+    autoUpdate?: boolean;
   };
   invoke: {
     togglePanelHotkey: string;
@@ -263,3 +265,13 @@ export const ACTION_LABELS: Record<string, string> = {
   empty_recycle_bin: "清空回收站",
   task_manager: "打开任务管理器",
 };
+
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  newer: boolean;
+  releaseUrl: string;
+  assetName: string | null;
+  assetUrl: string | null;
+  installKind: "nsis" | "msi" | "portable";
+}

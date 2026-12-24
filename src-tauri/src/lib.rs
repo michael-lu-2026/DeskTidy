@@ -14,6 +14,7 @@ mod shell;
 mod state;
 mod store;
 mod tray;
+mod update;
 mod util;
 mod watch;
 mod winctl;
@@ -25,6 +26,91 @@ use tauri::Manager;
 
 use crate::paths::Paths;
 use crate::state::DeskState;
+
+/// NSIS 安装程序语言编号 → 软件界面语言代码（18 种）。
+fn app_language_from_nsis_id(id: &str) -> Option<&'static str> {
+    Some(match id.trim() {
+        "2052" => "zh-CN",
+        "1028" => "zh-TW",
+        "1033" => "en",
+        "1036" => "fr",
+        "1031" => "de",
+        "1034" => "es",
+        "1046" => "pt",
+        "1040" => "it",
+        "1043" => "nl",
+        "1045" => "pl",
+        "1049" => "ru",
+        "1055" => "tr",
+        "1041" => "ja",
+        "1042" => "ko",
+        "1066" => "vi",
+        "1054" => "th",
+        "1057" => "id",
+        "1081" => "hi",
+        _ => return None,
+    })
+}
+
+/// 读取 NSIS 安装程序在首次安装时记下的语言（HKCU\Software\desktidy\DeskTidy 的 "DeskTidy Install Language"）。
+#[cfg(windows)]
+fn installer_language_marker() -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+    let sub: Vec<u16> = "Software\\desktidy\\DeskTidy".encode_utf16().chain(std::iter::once(0)).collect();
+    let val: Vec<u16> = "DeskTidy Install Language".encode_utf16().chain(std::iter::once(0)).collect();
+    let mut buf = vec![0u16; 64];
+    let mut size = (buf.len() * 2) as u32;
+    let ok = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(sub.as_ptr()),
+            PCWSTR(val.as_ptr()),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr() as *mut _),
+            Some(&mut size),
+        )
+        .is_ok()
+    };
+    if !ok {
+        return None;
+    }
+    let n = (size as usize / 2).saturating_sub(1).min(buf.len());
+    Some(String::from_utf16_lossy(&buf[..n]))
+}
+
+#[cfg(not(windows))]
+fn installer_language_marker() -> Option<String> {
+    None
+}
+
+/// 首次安装后第一次启动：还没有 settings.json（也没有它的备份）时，
+/// 把安装时选择的语言作为软件界面语言并保存。之后以软件内的设置为准。
+fn adopt_installer_language(paths: &Paths, state: &DeskState, first_launch: bool) {
+    if !first_launch || paths.portable {
+        return;
+    }
+    let Some(raw) = installer_language_marker() else {
+        return;
+    };
+    let Some(code) = app_language_from_nsis_id(&raw) else {
+        log::warn!("安装程序记录的语言 {raw} 无法识别，保持默认界面语言");
+        return;
+    };
+    let snapshot = {
+        let mut guard = state.settings.lock().unwrap();
+        let Some(settings) = guard.as_mut() else {
+            return;
+        };
+        settings.general.language = code.to_string();
+        settings.clone()
+    };
+    match store::save_settings(paths, &snapshot) {
+        Ok(()) => log::info!("首次启动，界面语言采用安装时选择的 {code}"),
+        Err(e) => log::warn!("保存安装时选择的界面语言失败：{e}"),
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -56,6 +142,9 @@ pub fn run() {
             }
             logsetup::FileLog::init(paths.logs());
             log::info!("DeskTidy 启动，便携模式 {}", paths.portable);
+            // 在 boot 创建默认 settings.json 之前判断是否首次启动
+            let first_launch = !paths.settings_file().exists()
+                && !paths.settings_file().with_file_name("settings.json.bak").exists();
             let boot = store::boot(&paths);
             let info = platform::system_info();
             let state = DeskState {
@@ -85,6 +174,7 @@ pub fn run() {
                 floater_session_hidden: AtomicBool::new(false),
             };
             commands::adopt(&state, boot);
+            adopt_installer_language(&paths, &state, first_launch);
             if paths.desktop_lock().exists() {
                 match platform::restore_locked_desktop(&paths) {
                     Ok(message) => state.notices.lock().unwrap().push(store::Notice {
@@ -235,6 +325,9 @@ pub fn run() {
             commands::backup_list,
             commands::backup_restore,
             commands::open_data_dir,
+            commands::browse_initial_dir,
+            update::update_check,
+            update::update_install,
             commands::open_settings,
             commands::app_quit,
             commands::blur_set,

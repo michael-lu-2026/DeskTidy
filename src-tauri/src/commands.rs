@@ -1457,6 +1457,47 @@ pub fn backup_restore(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 把文本框里的路径解析成“浏览”对话框应该打开的文件夹：
+/// 本身是文件夹就用它，是文件（或已不存在的文件）就用它所在的文件夹；解析不出来返回 None。
+fn browse_folder_of(raw: &str) -> Option<String> {
+    let mut text = raw.trim();
+    if text.len() >= 2 && text.starts_with('"') && text.ends_with('"') {
+        text = text[1..text.len() - 1].trim();
+    }
+    if text.is_empty() {
+        return None;
+    }
+    let path = Path::new(text);
+    if path.is_dir() {
+        return Some(text.to_string());
+    }
+    let parent = path.parent()?;
+    if parent.as_os_str().is_empty() {
+        return None;
+    }
+    if parent.is_dir() {
+        Some(parent.to_string_lossy().to_string())
+    } else {
+        None
+    }
+}
+
+/// 编辑属性里「浏览…」的初始目录。
+/// 当前文本框有内容：打开该内容所在的文件夹。
+/// 当前文本框为空：打开默认工作目录——先用「工作目录」，为空或不存在时用目标路径所在文件夹，
+/// 再不行用来源路径（快捷方式文件）所在文件夹。都找不到时返回 None，由系统决定。
+#[tauri::command]
+pub fn browse_initial_dir(value: String, working_dir: String, target: String, source_path: String) -> Option<String> {
+    if !value.trim().trim_matches('"').trim().is_empty() {
+        if let Some(dir) = browse_folder_of(&value) {
+            return Some(dir);
+        }
+    }
+    browse_folder_of(&working_dir)
+        .or_else(|| browse_folder_of(&target))
+        .or_else(|| browse_folder_of(&source_path))
+}
+
 #[tauri::command]
 pub fn open_data_dir(state: State<DeskState>) -> Result<(), String> {
     shell::open_folder(&state.paths.root)

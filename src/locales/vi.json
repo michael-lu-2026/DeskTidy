@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Phím tắt mở tìm kiếm",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Phím tắt toàn cục: nhấn ở bất kỳ đâu để hiện bảng và tập trung vào ô tìm kiếm. Để trống để tắt.",
   "未设置": "Chưa đặt",
-  "清除": "Xóa"
+  "清除": "Xóa",
+  "自动更新": "Tự động cập nhật",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Khi bật, DeskTidy kiểm tra GitHub xem có phiên bản mới hơn không. Nếu có, biểu tượng nhắc sẽ hiện ở góc trên bên phải của bảng.",
+  "发现新版本 {version}": "Có phiên bản mới {version}",
+  "发现新版本 {version}，是否更新到最新版？": "Đã có phiên bản {version}. Cập nhật lên phiên bản mới nhất?",
+  "更新": "Cập nhật",
+  "正在下载更新…": "Đang tải bản cập nhật…"
 }

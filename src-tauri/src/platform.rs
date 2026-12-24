@@ -12,6 +12,30 @@ use crate::state::{DeskState, HookRun};
 
 static HOOK_FLAG: AtomicIsize = AtomicIsize::new(0);
 static HOOK_TX: Mutex<Option<mpsc::Sender<(i32, i32)>>> = Mutex::new(None);
+/// 主面板窗口句柄，供鼠标钩子线程直接判断面板是否显示（不经过主线程）。
+static PANEL_HWND: AtomicIsize = AtomicIsize::new(0);
+/// 当前中键模式：0 无操作 / 1 呼出面板 / 2 打开父文件夹
+static MIDDLE_MODE: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_panel_hwnd(hwnd: isize) {
+    PANEL_HWND.store(hwnd, Ordering::SeqCst);
+}
+
+/// 「打开父文件夹」只在面板显示时接管中键；面板隐藏时把中键原样交还系统，不影响其他程序。
+/// 「呼出面板」本身用于呼出隐藏的面板，不受此限制。
+#[cfg(windows)]
+fn swallow_middle_click() -> bool {
+    if MIDDLE_MODE.load(Ordering::SeqCst) != 2 {
+        return true;
+    }
+    let hwnd = PANEL_HWND.load(Ordering::SeqCst);
+    if hwnd == 0 {
+        return true;
+    }
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+    unsafe { IsWindowVisible(HWND(hwnd as *mut std::ffi::c_void)).as_bool() }
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -332,6 +356,20 @@ fn wide(text: &str) -> Vec<u16> {
 pub fn start_hook(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<DeskState>();
     stop_hook(app);
+    let mode = app
+        .state::<DeskState>()
+        .settings_or_default()
+        .invoke
+        .middle_click
+        .mode;
+    MIDDLE_MODE.store(
+        match mode.as_str() {
+            "panel" => 1,
+            "parentFolder" => 2,
+            _ => 0,
+        },
+        Ordering::SeqCst,
+    );
     let (tx, rx) = mpsc::channel();
     *HOOK_TX.lock().unwrap() = Some(tx);
     let stop = Arc::new(AtomicBool::new(false));
@@ -452,6 +490,9 @@ unsafe extern "system" fn mouse_proc(
         CallNextHookEx, MSLLHOOKSTRUCT, WM_MBUTTONDOWN, WM_MBUTTONUP,
     };
     if code >= 0 && (wparam.0 == WM_MBUTTONDOWN as usize || wparam.0 == WM_MBUTTONUP as usize) {
+        if !swallow_middle_click() {
+            return CallNextHookEx(None, code, wparam, lparam);
+        }
         if wparam.0 == WM_MBUTTONDOWN as usize {
             let mut pt = (0i32, 0i32);
             if lparam.0 != 0 {

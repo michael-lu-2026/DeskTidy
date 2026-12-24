@@ -362,5 +362,11 @@
   "呼出搜索快捷键": "Show Search Shortcut",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Global shortcut: press anywhere to open the panel and focus the search box. Leave blank to disable.",
   "未设置": "Not set",
-  "清除": "Clear"
+  "清除": "Clear",
+  "自动更新": "Auto Update",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "When on, DeskTidy checks GitHub for a newer release. If one is found, a reminder appears in the top-right corner of the panel.",
+  "发现新版本 {version}": "New version {version} available",
+  "发现新版本 {version}，是否更新到最新版？": "Version {version} is available. Update to the latest version?",
+  "更新": "Update",
+  "正在下载更新…": "Downloading update…"
 }

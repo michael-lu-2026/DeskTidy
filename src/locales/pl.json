@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Skrót otwierania wyszukiwania",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Skrót globalny: otwiera panel i uaktywnia pole wyszukiwania z dowolnego miejsca. Pozostaw puste, aby wyłączyć.",
   "未设置": "Nie ustawiono",
-  "清除": "Wyczyść"
+  "清除": "Wyczyść",
+  "自动更新": "Automatyczna aktualizacja",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Po włączeniu DeskTidy sprawdza w serwisie GitHub, czy jest nowsza wersja. Jeśli jest, w prawym górnym rogu panelu pojawi się przypomnienie.",
+  "发现新版本 {version}": "Dostępna nowa wersja {version}",
+  "发现新版本 {version}，是否更新到最新版？": "Dostępna jest wersja {version}. Zaktualizować do najnowszej wersji?",
+  "更新": "Aktualizuj",
+  "正在下载更新…": "Pobieranie aktualizacji…"
 }

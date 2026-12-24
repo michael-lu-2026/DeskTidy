@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Sneltoets om zoeken te openen",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Globale sneltoets: opent het paneel en focust het zoekvak overal. Laat leeg om uit te schakelen.",
   "未设置": "Niet ingesteld",
-  "清除": "Wissen"
+  "清除": "Wissen",
+  "自动更新": "Automatisch bijwerken",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Als dit aan staat, controleert DeskTidy op GitHub of er een nieuwere versie is. Zo ja, dan verschijnt rechtsboven in het paneel een melding.",
+  "发现新版本 {version}": "Nieuwe versie {version} beschikbaar",
+  "发现新版本 {version}，是否更新到最新版？": "Versie {version} is beschikbaar. Bijwerken naar de nieuwste versie?",
+  "更新": "Bijwerken",
+  "正在下载更新…": "Update downloaden…"
 }

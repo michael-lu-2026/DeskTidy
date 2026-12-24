@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Aramayı açma kısayolu",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Genel kısayol: her yerden paneli açar ve arama kutusuna odaklanır. Devre dışı bırakmak için boş bırakın.",
   "未设置": "Ayarlanmadı",
-  "清除": "Temizle"
+  "清除": "Temizle",
+  "自动更新": "Otomatik güncelleme",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Açıkken DeskTidy, GitHub’da daha yeni bir sürüm olup olmadığını denetler. Varsa panelin sağ üstünde bir hatırlatma görünür.",
+  "发现新版本 {version}": "Yeni sürüm {version} mevcut",
+  "发现新版本 {version}，是否更新到最新版？": "{version} sürümü mevcut. En son sürüme güncellensin mi?",
+  "更新": "Güncelle",
+  "正在下载更新…": "Güncelleme indiriliyor…"
 }

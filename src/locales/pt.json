@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Atalho para abrir pesquisa",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Atalho global: exibe o painel e foca a caixa de pesquisa de qualquer lugar. Deixe vazio para desativar.",
   "未设置": "Não definido",
-  "清除": "Limpar"
+  "清除": "Limpar",
+  "自动更新": "Atualização automática",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Quando ativada, o DeskTidy verifica no GitHub se há uma versão mais recente. Se houver, um lembrete aparece no canto superior direito do painel.",
+  "发现新版本 {version}": "Nova versão {version} disponível",
+  "发现新版本 {version}，是否更新到最新版？": "A versão {version} está disponível. Atualizar para a versão mais recente?",
+  "更新": "Atualizar",
+  "正在下载更新…": "Baixando atualização…"
 }

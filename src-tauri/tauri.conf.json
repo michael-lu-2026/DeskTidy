@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DeskTidy",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "identifier": "com.desktidy.app",
   "build": {
     "frontendDist": "../dist",
@@ -35,7 +35,18 @@
       },
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["SimpChinese", "English"],
+        "languages": [
+          "SimpChinese", "TradChinese", "English", "French", "German", "Spanish",
+          "PortugueseBR", "Italian", "Dutch", "Polish", "Russian", "Turkish",
+          "Japanese", "Korean", "Vietnamese", "Thai", "Indonesian", "Hindi"
+        ],
+        "displayLanguageSelector": true,
+        "customLanguageFiles": {
+          "Thai": "nsis/languages/Thai.nsh",
+          "Indonesian": "nsis/languages/Indonesian.nsh",
+          "Hindi": "nsis/languages/Hindi.nsh"
+        },
+        "template": "nsis/installer.nsi",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico"
       },

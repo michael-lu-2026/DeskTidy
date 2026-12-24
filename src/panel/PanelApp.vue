@@ -10,7 +10,7 @@ import { useSkin } from "@/composables/useSkin";
 import { useI18n } from "@/shared/i18n";
 import { matchesName } from "@/composables/usePinyin";
 import { useDataStore, useSettingsStore, useUiStore } from "@/stores";
-import { ACTION_LABELS, type AppEntry, type Category, type Item, type MenuItemModel, type Page } from "@/shared/types";
+import { ACTION_LABELS, type UpdateInfo, type AppEntry, type Category, type Item, type MenuItemModel, type Page } from "@/shared/types";
 import { iconLayoutMetrics, resolveIconGap, resolveIconPx } from "@/styles/skins";
 import { useTexture } from "@/composables/useTexture";
 import { captureHotkeyEvent, captureHotkeyKeyup, eventMatchesHotkey } from "@/shared/hotkeyCapture";
@@ -41,6 +41,9 @@ const appPicked = ref<string[]>([]);
 const appError = ref("");
 const broken = ref<Record<string, boolean>>({});
 const pinned = ref(false);
+
+/** 主面板是否正在显示：隐藏时，面板内的中键「打开父文件夹」、搜索栏快捷键、滚轮轮询都不生效 */
+const panelShown = ref(false);
 const themeMenuOpen = ref(false);
 const boardMenuOpen = ref(false);
 const appearanceDockOpen = ref(false);
@@ -102,6 +105,64 @@ function onSearchBlur() {
 const themeMode = computed<"light" | "dark" | "system">(() => settings.value?.appearance.theme ?? "system");
 
 const settings = computed(() => settingsStore.settings);
+
+/** 自动更新：有新版本时在右上角按钮左侧显示提醒图标 */
+const updateInfo = ref<UpdateInfo | null>(null);
+const updateBusy = ref(false);
+let updateTimer: number | undefined;
+let updateCheckedAt = 0;
+const UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000;
+const autoUpdateOn = computed(() => settings.value?.general.autoUpdate !== false);
+const updateAvailable = computed(() => autoUpdateOn.value && !!updateInfo.value?.newer);
+
+async function checkUpdate(force = false) {
+  if (!autoUpdateOn.value) {
+    updateInfo.value = null;
+    return;
+  }
+  if (!force && Date.now() - updateCheckedAt < UPDATE_RECHECK_MS) return;
+  updateCheckedAt = Date.now();
+  try {
+    updateInfo.value = await api.updateCheck();
+  } catch {
+    // 网络不通等情况不打扰用户，下次呼出面板时再查
+    updateCheckedAt = 0;
+  }
+}
+
+function askUpdate() {
+  const info = updateInfo.value;
+  if (!info?.newer || updateBusy.value) return;
+  ui.closeMenu();
+  themeMenuOpen.value = false;
+  boardMenuOpen.value = false;
+  openDialog({ type: "update", version: info.latest });
+}
+
+async function confirmUpdate() {
+  closeDialog();
+  if (updateBusy.value) return;
+  updateBusy.value = true;
+  ui.toast(t("正在下载更新…"));
+  try {
+    const result = await api.updateInstall();
+    if (result.action === "started") {
+      await api.quitApp();
+      return;
+    }
+  } catch (error) {
+    ui.toast(String(error));
+    const url = updateInfo.value?.releaseUrl;
+    if (url) await api.openHttp(url).catch(() => undefined);
+  } finally {
+    updateBusy.value = false;
+  }
+}
+
+watch(autoUpdateOn, (on) => {
+  if (on) void checkUpdate(true);
+  else updateInfo.value = null;
+});
 const itemNameSingle = computed(() => (settings.value?.appearance.itemNameLines ?? "multi") === "single");
 watch(itemNameSingle, (on) => {
   if (!on) hoverItemName.value = "";
@@ -149,6 +210,8 @@ function selectOnly(id: string) {
 
 /** 中键「打开父文件夹」：优先光标下的图标，其次当前选中项 */
 async function openParentOfMiddleClick(screenX?: number, screenY?: number) {
+  // 面板隐藏时不响应「打开父文件夹」
+  if (!panelShown.value) return;
   let id = "";
   if (typeof screenX === "number" && typeof screenY === "number") {
     try {
@@ -787,6 +850,8 @@ onMounted(async () => {
     listen("settings:changed", () => scheduleProbe(120)),
     listen("explorer:add", () => void takeExplorerAdd()),
     listen("panel:shown", () => {
+      panelShown.value = true;
+      void checkUpdate();
       scheduleProbe(160);
       void syncFolderPageIfNeeded();
     }),
@@ -795,13 +860,19 @@ onMounted(async () => {
     }),
     // 主面板被隐藏时（热键 / 失焦等）收起皮肤吸附，下次呼出不再带着打开状态
     listen("panel:hidden", () => {
+      panelShown.value = false;
       if (appearanceDockOpen.value) void closeAppearanceDock();
     }),
     listen<{ x?: number; y?: number }>("middle:parent-folder", (event) => {
       void openParentOfMiddleClick(event.payload?.x, event.payload?.y);
     }),
   ]);
+  void getCurrentWindow().isVisible().then((visible) => {
+    panelShown.value = visible;
+  }).catch(() => undefined);
   scheduleProbe(250);
+  void checkUpdate(true);
+  updateTimer = window.setInterval(() => void checkUpdate(), UPDATE_RECHECK_MS);
   if (disposed) {
     for (const off of offs) off();
     return;
@@ -839,6 +910,7 @@ watch(
 );
 onUnmounted(() => {
   disposed = true;
+  if (updateTimer !== undefined) window.clearInterval(updateTimer);
   boardFlowRo?.disconnect();
   boardFlowRo = null;
   clearPanelListeners();
@@ -1650,7 +1722,8 @@ function onKey(event: KeyboardEvent) {
     return;
   }
   const searchAccel = settings.value?.general.searchHotkey || "Ctrl+F";
-  if (eventMatchesHotkey(event, searchAccel)) {
+  // 搜索栏快捷键只在面板显示时生效
+  if (panelShown.value && eventMatchesHotkey(event, searchAccel)) {
     event.preventDefault();
     openSearchBox();
     return;
@@ -1843,6 +1916,7 @@ function wheelPollMode(): "off" | "panel" | "icon" {
 
 /** 滚轮轮询：面板切换，或只切换选中不打开（顺序跟屏幕布局走） */
 function onBoardWheel(event: WheelEvent) {
+  if (!panelShown.value) return;
   const mode = wheelPollMode();
   if (mode === "off") return;
   if (ui.dialog || ui.menu || ui.mirror || searchShown.value || appearanceDockOpen.value) return;
@@ -2210,7 +2284,21 @@ async function browseProp(field: "path" | "sourcePath" | "workingDir" | "iconPat
     field === "iconPath"
       ? [{ name: "图标", extensions: ["png", "jpg", "jpeg", "ico", "bmp", "gif", "webp", "tif", "tiff", "exe", "dll", "lnk"] }]
       : undefined;
-  const picked = await api.withNativeDialog(() => open({ directory, multiple: false, filters }));
+  // 初始目录：文本框有内容时打开其所在文件夹，为空时打开默认工作目录
+  let defaultPath: string | undefined;
+  try {
+    const dir = await api.browseInitialDir(
+      String(dialog[field] ?? ""),
+      String(dialog.workingDir ?? ""),
+      String(dialog.path ?? ""),
+      String(dialog.sourcePath ?? ""),
+    );
+    if (dir) defaultPath = dir;
+  } catch {
+    /* 取不到初始目录时交给系统默认 */
+  }
+  if (ui.dialog !== dialog) return;
+  const picked = await api.withNativeDialog(() => open({ directory, multiple: false, filters, defaultPath }));
   if (typeof picked !== "string" || !ui.dialog) return;
   ui.dialog[field] = picked;
   if (field === "iconPath") {
@@ -2467,6 +2555,17 @@ function captureHotkeyUp(event: KeyboardEvent) {
           />
         </div>
       </div>
+      <button
+        v-if="updateAvailable"
+        class="icon-btn update-hint"
+        :title="t('发现新版本 {version}', { version: updateInfo?.latest ?? '' })"
+        @click.stop="askUpdate()"
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4" />
+          <path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M8 11V5M5.6 7.3 8 4.9l2.4 2.4" />
+        </svg>
+      </button>
       <div class="theme-picker" @click.stop>
         <button class="icon-btn" :title="t('主题模式')" @click="ui.closeMenu(); boardMenuOpen = false; themeMenuOpen = !themeMenuOpen">
           <svg v-if="themeMode === 'light'" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -2834,6 +2933,10 @@ function captureHotkeyUp(event: KeyboardEvent) {
           <h3>{{ t("文件找不到") }}</h3>
           <p>{{ t("「{name}」的目标已经不在原来的位置。", { name: String(ui.dialog.name ?? "") }) }}</p>
           <div class="actions"><button class="ghost" @click="closeDialog">{{ t("取消") }}</button><button class="ghost" @click="api.removeItems([String(ui.dialog.itemId)]).then(applyData); closeDialog()">{{ t("移除") }}</button><button class="primary" @click="relocate">{{ t("重新定位") }}</button></div>
+        </template>
+        <template v-else-if="ui.dialog.type === 'update'">
+          <p>{{ t("发现新版本 {version}，是否更新到最新版？", { version: String(ui.dialog.version ?? "") }) }}</p>
+          <div class="actions"><button class="ghost" @click="closeDialog">{{ t("取消") }}</button><button class="primary" @click="confirmUpdate">{{ t("更新") }}</button></div>
         </template>
         <template v-else-if="ui.dialog.type === 'confirm-action'">
           <h3>{{ t("请确认") }}</h3>

@@ -117,6 +117,13 @@ export const api = {
   backups: () => invoke<string[]>("backup_list"),
   restoreBackup: (id: string) => invoke<void>("backup_restore", { id }),
   openDataDir: () => invoke<void>("open_data_dir"),
+  /** 编辑属性「浏览…」的初始目录：文本框有内容用其所在文件夹，否则用默认工作目录 */
+  browseInitialDir: (value: string, workingDir: string, target: string, sourcePath: string) =>
+    invoke<string | null>("browse_initial_dir", { value, workingDir, target, sourcePath }),
+  /** 自动更新：查询 GitHub 最新发布；开关关闭时后端不联网 */
+  updateCheck: () => invoke<import("@/shared/types").UpdateInfo>("update_check"),
+  /** 自动更新：下载并启动安装包（started，随后应退出），或打开发布页面（opened） */
+  updateInstall: () => invoke<{ action: "started" | "opened"; path: string | null }>("update_install"),
   openSettings: (tab?: string) => invoke<void>("open_settings", { tab: tab ?? null }),
   quitApp: () => invoke<void>("app_quit"),
   setBlur: (suspended: boolean) => invoke<void>("blur_set", { suspended }),

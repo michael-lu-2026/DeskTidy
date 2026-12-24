@@ -350,5 +350,11 @@
   "呼出搜索快捷键": "Pintasan buka pencarian",
   "全局快捷键：按下后直接呼出面板并聚焦搜索框，留空则不启用。": "Pintasan global: tekan di mana saja untuk membuka panel dan memfokuskan kotak cari. Kosongkan untuk menonaktifkan.",
   "未设置": "Belum diatur",
-  "清除": "Hapus"
+  "清除": "Hapus",
+  "自动更新": "Pembaruan otomatis",
+  "开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。": "Jika aktif, DeskTidy memeriksa GitHub untuk versi yang lebih baru. Jika ada, pengingat muncul di kanan atas panel.",
+  "发现新版本 {version}": "Versi baru {version} tersedia",
+  "发现新版本 {version}，是否更新到最新版？": "Versi {version} tersedia. Perbarui ke versi terbaru?",
+  "更新": "Perbarui",
+  "正在下载更新…": "Mengunduh pembaruan…"
 }

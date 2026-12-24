@@ -33,6 +33,10 @@ pub fn create_panel(app: &AppHandle, show: bool) -> Result<(), String> {
         .disable_drag_drop_handler()
         .build()
         .map_err(|e| format!("无法创建面板：{e}"))?;
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        crate::platform::set_panel_hwnd(hwnd.0 as isize);
+    }
     let app_handle = app.clone();
     window.on_window_event(move |event| handle_panel_event(&app_handle, event));
     apply_material_all(app);
@@ -181,7 +185,7 @@ fn wait_fx(stage: u8, timeout_ms: u64) -> bool {
     FX_STAGE.load(Ordering::SeqCst) >= stage
 }
 
-/// 点击悬浮窗：小猫跃起、中途四脚落地、再跃到面板位置蹲下，化成粒子变成面板。
+/// 点击悬浮窗：小猫一跃到面板位置蹲下，化成粒子变成面板。
 /// 过场播不了（关了动画、过场窗口没就绪等）时直接显示面板。
 pub fn pounce_floater(app: &AppHandle, look: serde_json::Value) -> Result<(), String> {
     let floater = app.get_webview_window("floater");

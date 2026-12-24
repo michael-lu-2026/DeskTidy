@@ -54,7 +54,7 @@ async function finishRenameCategory(cat: Category) {
   editingCatId.value = null;
   if (next && next !== cat.name) await renameCategory(cat.id, next);
 }
-const version = ref("1.0.7");
+const version = ref("1.0.8");
 const hotkeyError = ref("");
 const searchHotkeyError = ref("");
 const globalSearchHotkeyError = ref("");
@@ -107,7 +107,7 @@ onMounted(async () => {
     if (!event.payload || event.payload === "appearance") return;
     pane.value = event.payload;
   });
-  version.value = await getVersion().catch(() => "1.0.7");
+  version.value = await getVersion().catch(() => "1.0.8");
   backups.value = await api.backups().catch(() => []);
   browsers.value = await api.listBrowsers().catch(() => []);
   const current = settings.value?.search.browser || "system";
@@ -456,6 +456,10 @@ function resetEngines() {
         <div class="control">
           <div class="copy"><strong>{{ t("面板失去焦点时隐藏") }}</strong><span class="hint">{{ t("点到其他窗口时自动隐藏。对话框打开时不会隐藏。") }}</span></div>
           <button class="switch" :class="{ on: settings.general.hidePanelOnBlur }" @click="change(s => { s.general.hidePanelOnBlur = !s.general.hidePanelOnBlur })"><i></i></button>
+        </div>
+        <div class="control">
+          <div class="copy"><strong>{{ t("自动更新") }}</strong><span class="hint">{{ t("开启后检查 GitHub 上的新版本。发现新版本时，面板右上角会出现提醒。") }}</span></div>
+          <button class="switch" :class="{ on: settings.general.autoUpdate !== false }" @click="change(s => { s.general.autoUpdate = s.general.autoUpdate === false })"><i></i></button>
         </div>
         <div class="control">
           <div class="copy"><strong>{{ t("页面导航位置") }}</strong><span class="hint">{{ t("左侧栏、顶部标签、右侧栏或底部标签。") }}</span></div>

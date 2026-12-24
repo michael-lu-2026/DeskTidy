@@ -265,6 +265,9 @@ pub struct GeneralSettings {
     /// 兼容旧版开关；与 wheel_mode == icon 同步
     #[serde(default)]
     pub wheel_select: bool,
+    /// 自动更新：检查 GitHub 最新发布，有新版本时在面板右上角提醒
+    #[serde(default = "default_true")]
+    pub auto_update: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -512,6 +515,7 @@ impl Default for GeneralSettings {
             search_hotkey: default_search_hotkey(),
             wheel_mode: default_wheel_mode(),
             wheel_select: false,
+            auto_update: true,
         }
     }
 }
