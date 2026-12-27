@@ -294,11 +294,12 @@ fn parse_settings(text: &str) -> Result<SettingsFile, ParseFail> {
 
 fn migrate_middle_click(settings: &mut SettingsFile, from_legacy_toggle: bool) {
     let m = &mut settings.invoke.middle_click;
-    if from_legacy_toggle || m.mode.is_empty() {
-        m.mode = if m.enabled { "panel".into() } else { "off".into() };
-    }
-    if !matches!(m.mode.as_str(), "off" | "panel" | "parentFolder") {
-        m.mode = if m.enabled { "panel".into() } else { "off".into() };
+    // 旧版只有开关：开启表示「中键呼出面板」，该功能已取消，迁移为无操作
+    let _ = from_legacy_toggle;
+    // 「呼出面板」(panel) 已从鼠标中键行为中移除，旧设置迁移为「无操作」，
+    // 避免悄悄变成「打开父文件夹」。
+    if m.mode != "parentFolder" {
+        m.mode = "off".into();
     }
     m.enabled = m.mode != "off";
 }
@@ -462,10 +463,7 @@ pub fn validate_settings(s: &SettingsFile) -> Result<(), String> {
     }
     canonical_hotkey(&s.invoke.toggle_panel_hotkey)?;
     canonical_hotkey(&s.general.search_hotkey)?;
-    if !matches!(
-        s.invoke.middle_click.mode.as_str(),
-        "off" | "panel" | "parentFolder"
-    ) {
+    if !matches!(s.invoke.middle_click.mode.as_str(), "off" | "parentFolder") {
         return Err("鼠标中键方式无效".into());
     }
     if !matches!(s.panel.mouse_position_mode.as_str(), "center" | "remember") {

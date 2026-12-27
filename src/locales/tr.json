@@ -356,5 +356,6 @@
   "发现新版本 {version}": "Yeni sürüm {version} mevcut",
   "发现新版本 {version}，是否更新到最新版？": "{version} sürümü mevcut. En son sürüme güncellensin mi?",
   "更新": "Güncelle",
-  "正在下载更新…": "Güncelleme indiriliyor…"
+  "正在下载更新…": "Güncelleme indiriliyor…",
+  "悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。": "Yüzen top ve sistem tepsisi ile çağırmada kullanılır. Konum hatırlanırsa koordinatlar window.json dosyasına yazılır."
 }

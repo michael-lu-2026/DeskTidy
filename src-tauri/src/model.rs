@@ -286,11 +286,11 @@ pub struct InvokeSettings {
     pub floater: Toggle,
 }
 
-/// 鼠标中键：off 无操作 / panel 呼出面板 / parentFolder 打开父文件夹
+/// 鼠标中键：off 无操作 / parentFolder 打开父文件夹（只在面板窗口内响应，不用全局钩子）
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MiddleClickSettings {
-    /// off | panel | parentFolder
+    /// off | parentFolder（旧值 panel 读取时迁移为 off）
     #[serde(default = "default_middle_mode")]
     pub mode: String,
     /// 兼容旧版开关；与 mode 同步（mode != off 即为 true）

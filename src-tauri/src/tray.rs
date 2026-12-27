@@ -73,7 +73,6 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
             let _ = crate::commands::restore_icons_menu(app);
         }
         "quit" => {
-            crate::platform::stop_hook(app);
             winctl::stop_edge(app);
             let paths = app.state::<DeskState>().paths.clone();
             let _ = crate::platform::restore_locked_desktop(&paths);

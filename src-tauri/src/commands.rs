@@ -229,11 +229,6 @@ fn apply_runtime(app: &AppHandle) {
     } else {
         winctl::stop_edge(app);
     }
-    if settings.invoke.middle_click.mode != "off" {
-        let _ = platform::start_hook(app);
-    } else {
-        platform::stop_hook(app);
-    }
     if settings.invoke.floater.enabled {
         let state = app.state::<DeskState>();
         if state
@@ -1017,10 +1012,8 @@ pub fn settings_update(app: AppHandle, settings: SettingsFile) -> Result<Setting
     let mut incoming = settings;
     let want_hide = incoming.desktop.hide_icons;
     incoming.desktop.hide_icons = old.desktop.hide_icons;
-    if !matches!(
-        incoming.invoke.middle_click.mode.as_str(),
-        "off" | "panel" | "parentFolder"
-    ) {
+    // 旧的「呼出面板」已取消：panel 以及其它未知值一律按无操作处理
+    if incoming.invoke.middle_click.mode != "parentFolder" {
         incoming.invoke.middle_click.mode = "off".into();
     }
     incoming.invoke.middle_click.enabled = incoming.invoke.middle_click.mode != "off";

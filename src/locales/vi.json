@@ -356,5 +356,6 @@
   "发现新版本 {version}": "Có phiên bản mới {version}",
   "发现新版本 {version}，是否更新到最新版？": "Đã có phiên bản {version}. Cập nhật lên phiên bản mới nhất?",
   "更新": "Cập nhật",
-  "正在下载更新…": "Đang tải bản cập nhật…"
+  "正在下载更新…": "Đang tải bản cập nhật…",
+  "悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。": "Dùng khi gọi bằng cửa sổ nổi hoặc khay hệ thống. Khi nhớ vị trí, tọa độ được ghi vào window.json."
 }

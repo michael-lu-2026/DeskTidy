@@ -356,5 +356,6 @@
   "发现新版本 {version}": "Nieuwe versie {version} beschikbaar",
   "发现新版本 {version}，是否更新到最新版？": "Versie {version} is beschikbaar. Bijwerken naar de nieuwste versie?",
   "更新": "Bijwerken",
-  "正在下载更新…": "Update downloaden…"
+  "正在下载更新…": "Update downloaden…",
+  "悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。": "Voor zwevend venster en systeemvak. Onthouden coördinaten gaan naar window.json."
 }

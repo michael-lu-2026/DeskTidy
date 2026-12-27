@@ -33,10 +33,6 @@ pub fn create_panel(app: &AppHandle, show: bool) -> Result<(), String> {
         .disable_drag_drop_handler()
         .build()
         .map_err(|e| format!("无法创建面板：{e}"))?;
-    #[cfg(windows)]
-    if let Ok(hwnd) = window.hwnd() {
-        crate::platform::set_panel_hwnd(hwnd.0 as isize);
-    }
     let app_handle = app.clone();
     window.on_window_event(move |event| handle_panel_event(&app_handle, event));
     apply_material_all(app);

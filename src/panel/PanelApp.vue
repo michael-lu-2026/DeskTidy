@@ -199,6 +199,23 @@ let marqueeActive = false;
 function isSelected(id: string) {
   return selectedIds.value.includes(id);
 }
+/** 中键模式为「打开父文件夹」且面板正在显示时，才在面板窗口内处理中键 */
+function middleParentActive() {
+  return panelShown.value && settings.value?.invoke.middleClick.mode === "parentFolder";
+}
+function onPanelMiddleDown(event: MouseEvent) {
+  if (event.button !== 1 || !middleParentActive()) return;
+  // 阻止 WebView 的中键自动滚动
+  event.preventDefault();
+  const target = event.target instanceof Element ? event.target : null;
+  const hit = (target?.closest("[data-item-id]")
+    ?? document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-item-id]")) as HTMLElement | null;
+  void openParentOfMiddleClick(hit?.dataset.itemId);
+}
+function onPanelMiddleAux(event: MouseEvent) {
+  if (event.button !== 1 || !middleParentActive()) return;
+  event.preventDefault();
+}
 function clearSelection() {
   selectedIds.value = [];
   ui.selectedId = "";
@@ -209,23 +226,10 @@ function selectOnly(id: string) {
 }
 
 /** 中键「打开父文件夹」：优先光标下的图标，其次当前选中项 */
-async function openParentOfMiddleClick(screenX?: number, screenY?: number) {
+async function openParentOfMiddleClick(hitId?: string) {
   // 面板隐藏时不响应「打开父文件夹」
   if (!panelShown.value) return;
-  let id = "";
-  if (typeof screenX === "number" && typeof screenY === "number") {
-    try {
-      const win = getCurrentWindow();
-      const factor = await win.scaleFactor();
-      const pos = await win.innerPosition();
-      const cx = (screenX - pos.x) / factor;
-      const cy = (screenY - pos.y) / factor;
-      const hit = document.elementFromPoint(cx, cy)?.closest("[data-item-id]") as HTMLElement | null;
-      id = hit?.dataset.itemId?.trim() || "";
-    } catch {
-      /* fall through */
-    }
-  }
+  let id = hitId?.trim() || "";
   if (!id) id = ui.selectedId;
   if (!id) {
     ui.toast(t("请先在面板中选中一个项目"));
@@ -863,9 +867,6 @@ onMounted(async () => {
       panelShown.value = false;
       if (appearanceDockOpen.value) void closeAppearanceDock();
     }),
-    listen<{ x?: number; y?: number }>("middle:parent-folder", (event) => {
-      void openParentOfMiddleClick(event.payload?.x, event.payload?.y);
-    }),
   ]);
   void getCurrentWindow().isVisible().then((visible) => {
     panelShown.value = visible;
@@ -881,6 +882,9 @@ onMounted(async () => {
   unlisteners.push(...offs);
   (window as unknown as { __desktidyPanelOff?: UnlistenFn[] }).__desktidyPanelOff = [...offs];
   window.addEventListener("keydown", onKey);
+  // 中键「打开父文件夹」只在面板窗口内接收，不安装全局鼠标钩子；面板外的中键照常交给其他程序
+  window.addEventListener("mousedown", onPanelMiddleDown, true);
+  window.addEventListener("auxclick", onPanelMiddleAux, true);
   await nextTick();
   attachBoardFlowObserver();
   scheduleResolveBoard();
@@ -916,6 +920,8 @@ onUnmounted(() => {
   clearPanelListeners();
   clearSearchHideTimer();
   window.removeEventListener("keydown", onKey);
+  window.removeEventListener("mousedown", onPanelMiddleDown, true);
+  window.removeEventListener("auxclick", onPanelMiddleAux, true);
 });
 
 async function togglePin() {

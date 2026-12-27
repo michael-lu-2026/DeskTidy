@@ -103,8 +103,8 @@ export interface Settings {
     togglePanelHotkey: string;
     trayClickToggle: boolean;
     edgeDock: { enabled: boolean; edge: "left" | "right" | "top"; monitor: "primary" | "cursor"; hoverDelayMs: number };
-    /** off=无操作；panel=呼出面板；parentFolder=打开父文件夹 */
-    middleClick: { mode: "off" | "panel" | "parentFolder"; enabled?: boolean };
+    /** off=无操作；parentFolder=打开父文件夹（只在面板窗口内响应）。旧值 panel=呼出面板 已取消，读取时迁移为 off */
+    middleClick: { mode: "off" | "parentFolder"; enabled?: boolean };
     floater: { enabled: boolean };
   };
   panel: {

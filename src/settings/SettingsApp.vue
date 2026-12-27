@@ -54,7 +54,7 @@ async function finishRenameCategory(cat: Category) {
   editingCatId.value = null;
   if (next && next !== cat.name) await renameCategory(cat.id, next);
 }
-const version = ref("1.0.8");
+const version = ref("1.0.9");
 const hotkeyError = ref("");
 const searchHotkeyError = ref("");
 const globalSearchHotkeyError = ref("");
@@ -107,7 +107,7 @@ onMounted(async () => {
     if (!event.payload || event.payload === "appearance") return;
     pane.value = event.payload;
   });
-  version.value = await getVersion().catch(() => "1.0.8");
+  version.value = await getVersion().catch(() => "1.0.9");
   backups.value = await api.backups().catch(() => []);
   browsers.value = await api.listBrowsers().catch(() => []);
   const current = settings.value?.search.browser || "system";
@@ -576,7 +576,7 @@ function resetEngines() {
           <span v-if="hotkeyError" class="warn-text">{{ hotkeyError }}</span>
         </div>
         <div class="control">
-          <div class="copy"><strong>{{ t("鼠标呼出后面板位置") }}</strong><span class="hint">{{ t("中键、悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。") }}</span></div>
+          <div class="copy"><strong>{{ t("鼠标呼出后面板位置") }}</strong><span class="hint">{{ t("悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。") }}</span></div>
           <div class="segment">
             <button :class="{ on: (settings.panel.mousePositionMode ?? 'center') === 'center' }" @click="change(s => { s.panel.mousePositionMode = 'center' })">{{ t("屏幕居中") }}</button>
             <button :class="{ on: settings.panel.mousePositionMode === 'remember' }" @click="change(s => { s.panel.mousePositionMode = 'remember' })">{{ t("记住上次位置") }}</button>
@@ -635,17 +635,13 @@ function resetEngines() {
         <div class="control">
           <div class="copy">
             <strong>{{ t("鼠标中键") }}</strong>
-            <span class="hint">{{ t("需要安装鼠标钩子，部分安全软件可能提示拦截。「无操作」不接管中键；「打开父文件夹」按选中图标路径打开其所在文件夹。") }}</span>
+            <span class="hint">{{ t("「无操作」不处理中键；「打开父文件夹」只在面板显示时响应面板窗口内的鼠标中键：优先打开光标下图标的所在文件夹，没有则打开当前选中项的所在文件夹。") }}</span>
           </div>
           <div class="segment">
             <button
-              :class="{ on: (settings.invoke.middleClick.mode ?? (settings.invoke.middleClick.enabled ? 'panel' : 'off')) === 'off' }"
+              :class="{ on: settings.invoke.middleClick.mode !== 'parentFolder' }"
               @click="change(s => { s.invoke.middleClick.mode = 'off'; s.invoke.middleClick.enabled = false })"
             >{{ t("无操作") }}</button>
-            <button
-              :class="{ on: (settings.invoke.middleClick.mode ?? (settings.invoke.middleClick.enabled ? 'panel' : 'off')) === 'panel' }"
-              @click="change(s => { s.invoke.middleClick.mode = 'panel'; s.invoke.middleClick.enabled = true })"
-            >{{ t("呼出面板") }}</button>
             <button
               :class="{ on: settings.invoke.middleClick.mode === 'parentFolder' }"
               @click="change(s => { s.invoke.middleClick.mode = 'parentFolder'; s.invoke.middleClick.enabled = true })"

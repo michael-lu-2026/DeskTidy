@@ -20,11 +20,6 @@ pub struct EdgeRun {
     pub thread: Option<JoinHandle<()>>,
 }
 
-pub struct HookRun {
-    pub stop: Arc<AtomicBool>,
-    pub thread: Option<JoinHandle<()>>,
-}
-
 pub struct DeskState {
     pub paths: Paths,
     pub gate: Mutex<()>,
@@ -44,7 +39,6 @@ pub struct DeskState {
     pub hotkey_ids: Mutex<HashMap<u32, HotAction>>,
     pub warnings: Mutex<Vec<String>>,
     pub edge: Mutex<Option<EdgeRun>>,
-    pub hook: Mutex<Option<HookRun>>,
     pub system_dark: AtomicBool,
     pub animations: AtomicBool,
     pub mica: AtomicBool,

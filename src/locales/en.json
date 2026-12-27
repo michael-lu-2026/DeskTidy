@@ -368,5 +368,7 @@
   "发现新版本 {version}": "New version {version} available",
   "发现新版本 {version}，是否更新到最新版？": "Version {version} is available. Update to the latest version?",
   "更新": "Update",
-  "正在下载更新…": "Downloading update…"
+  "正在下载更新…": "Downloading update…",
+  "悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。": "Used for floater and tray. Remembered coordinates are saved to window.json.",
+  "「无操作」不处理中键；「打开父文件夹」只在面板显示时响应面板窗口内的鼠标中键：优先打开光标下图标的所在文件夹，没有则打开当前选中项的所在文件夹。": "Do Nothing ignores middle-click. Open Parent Folder responds to middle-click only inside the panel window while the panel is shown: it opens the folder of the item under the cursor, or of the selected item if there is none."
 }

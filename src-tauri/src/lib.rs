@@ -164,7 +164,6 @@ pub fn run() {
                 hotkey_ids: Mutex::new(std::collections::HashMap::new()),
                 warnings: Mutex::new(Vec::new()),
                 edge: Mutex::new(None),
-                hook: Mutex::new(None),
                 system_dark: AtomicBool::new(info.dark),
                 animations: AtomicBool::new(info.animations),
                 mica: AtomicBool::new(info.mica),
@@ -251,9 +250,6 @@ pub fn run() {
             }
             if settings.invoke.edge_dock.enabled {
                 winctl::start_edge(app.handle());
-            }
-            if settings.invoke.middle_click.mode != "off" {
-                let _ = platform::start_hook(app.handle());
             }
             let _ = sync_autostart(app.handle(), settings.general.autostart);
             explorer_menu::sync(app.handle());
@@ -351,7 +347,6 @@ pub fn run() {
 
     app.run(|app, event| {
         if let tauri::RunEvent::ExitRequested { .. } = event {
-            platform::stop_hook(app);
             winctl::stop_edge(app);
             let paths = app.state::<DeskState>().paths.clone();
             let _ = platform::restore_locked_desktop(&paths);

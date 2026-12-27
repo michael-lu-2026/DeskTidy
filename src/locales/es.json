@@ -356,5 +356,6 @@
   "发现新版本 {version}": "Nueva versión {version} disponible",
   "发现新版本 {version}，是否更新到最新版？": "La versión {version} está disponible. ¿Actualizar a la última versión?",
   "更新": "Actualizar",
-  "正在下载更新…": "Descargando la actualización…"
+  "正在下载更新…": "Descargando la actualización…",
+  "悬浮球、托盘等鼠标呼出时使用。记住位置时坐标写入 window.json。": "Se usa con el flotante y la bandeja. Las coordenadas recordadas se guardan en window.json."
 }
